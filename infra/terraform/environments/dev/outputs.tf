@@ -18,3 +18,11 @@ output "vector_index_arn" {
   description = "ARN of the SEC filing vector index."
   value       = aws_s3vectors_index.filings.index_arn
 }
+
+output "agent_repository_url" {
+  value = aws_ecr_repository.agent.repository_url
+}
+
+output "agent_runtime_arn" {
+  value = one(aws_bedrockagentcore_agent_runtime.analysis[*].agent_runtime_arn)
+}

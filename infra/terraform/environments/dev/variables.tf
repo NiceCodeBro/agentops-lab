@@ -54,3 +54,20 @@ variable "embedding_dimensions" {
     error_message = "Titan Text Embeddings V2 requires 256, 512, or 1024 dimensions."
   }
 }
+
+variable "runtime_image_tag" {
+  description = "Immutable ECR release tag. Leave null for the initial repository and IAM bootstrap."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.runtime_image_tag == null ? true : can(regex("^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$", var.runtime_image_tag))
+    error_message = "Use a valid ECR image tag."
+  }
+}
+
+variable "reasoning_profile_id" {
+  description = "EU system inference profile used by the investment workflow."
+  type        = string
+  default     = "eu.amazon.nova-pro-v1:0"
+}

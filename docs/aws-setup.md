@@ -68,3 +68,13 @@ terraform show sec-dev.tfplan
 ```
 
 Apply only after explicit deployment approval, using `terraform apply sec-dev.tfplan`. Review a fresh plan if the configuration or state has changed. After apply, run `terraform output -json ingestion_environment` and copy the values into the Python project's `.env`. The Python commands read these identifiers and manage filing data only. Before any approved teardown, review `terraform plan -destroy` and preserve needed evidence. Deleting the vector index deletes its vectors.
+
+### AgentCore dev release
+
+1. **Bootstrap.** Leave `runtime_image_tag` unset for the first plan. With the SEC resources already in state, expect three additions: the private ECR repository `agentops-lab-dev`, the IAM role `agentops-lab-dev-runtime`, and its inline policy. Check those names and the runtime name `agentops_lab_dev` for existing ownership before first apply. The plan reads the selected Bedrock inference profile to restrict inference to its destination models. Review the saved plan and obtain approval before applying.
+2. **Publish the tested release.** After bootstrap, read `terraform output -raw agent_repository_url`. From the repository root, build and test the ARM64 image and push it to that URL with an immutable release tag, such as `git-<commit>`. Use the release operator's ECR push permissions. The runtime role only pulls images.
+3. **Enable the runtime.** Persist the published tag in the ignored dev `terraform.tfvars` as `runtime_image_tag`. Verify it with `aws ecr describe-images --repository-name agentops-lab-dev --image-ids imageTag=<tag> --region eu-central-1`. Generate a fresh plan. With bootstrap applied, expect one runtime addition and no storage changes. Apply after approval, then read `terraform output -raw agent_runtime_arn`. For later releases, change the tag and review the plan. Removing the tag after deployment would request deletion and is guarded by `prevent_destroy`.
+
+The runtime uses HTTP with IAM authentication. The deployer needs permission to pass the execution role. The caller needs `bedrock-agentcore:InvokeAgentRuntime` on the deployed runtime endpoint. The execution role reads NVDA source objects and searches the existing index, invokes Titan and the selected Bedrock profile, and writes runtime logs. Use the existing sandbox profile for operator commands and the execution role inside the container.
+
+Budget for ECR image storage and CloudWatch Logs alongside session compute, Bedrock tokens and SEC retrieval. [AgentCore pricing](https://aws.amazon.com/bedrock/agentcore/pricing/) · [ECR pricing](https://aws.amazon.com/ecr/pricing/) · [Runtime permissions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-permissions.html)

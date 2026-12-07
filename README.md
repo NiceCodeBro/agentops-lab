@@ -43,7 +43,7 @@ At startup the server validates the required configuration and builds the AWS cl
 
 `POST /invocations` starts a fresh analysis using the pilot's default research limits. The question is optional. When the workflow produces a report, the response is HTTP 200. Check the report's `status` for `completed`, `insufficient_evidence`, or `failed`. Failed reports include partial results and execution events. An unexpected execution error that prevents report generation returns HTTP 500.
 
-Build the ARM64 image with `docker build --platform linux/arm64 -t agentops-lab:local .`. The image serves port 8080. A future AgentCore deployment supplies AWS access through its execution role and the SEC index identifiers through environment variables. The local adapter is intended for loopback use.
+Build the ARM64 image with `docker build --platform linux/arm64 -t agentops-lab:local .`. The image serves port 8080. The dev Terraform environment defines the private ECR repository, execution role and HTTP runtime. See the [two-stage AgentCore release](docs/aws-setup.md#agentcore-dev-release).
 
 ## How it works
 

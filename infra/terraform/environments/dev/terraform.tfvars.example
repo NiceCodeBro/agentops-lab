@@ -8,3 +8,6 @@ aws_account_id = "your-sandbox-account-id"
 source_bucket_name = "agentops-lab-sec-source-nvda-c74a"
 vector_bucket_name = "agentops-lab-sec-vectors-nvda-c74a"
 vector_index_name  = "nvda-10k-v1"
+
+# After publishing a tested ARM64 image, persist its immutable tag here.
+# runtime_image_tag = "git-<release-commit>"
