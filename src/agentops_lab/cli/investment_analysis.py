@@ -3,13 +3,9 @@
 import argparse
 import sys
 
-from agentops_lab.bedrock import build_agent_reasoner, load_bedrock_model
-from agentops_lab.models.workflow import ExecutionEvent, InvestmentRequest, WorkflowLimits
-from agentops_lab.retrieval.filing_store import load_filing_store
-from agentops_lab.retrieval.sec import COMPANY, TICKER
-from agentops_lab.workflows.investment_analysis import build_investment_graph
-
-DEFAULT_MODEL = "eu.amazon.nova-pro-v1:0"
+from agentops_lab.analysis import build_request, load_analysis
+from agentops_lab.models.workflow import ExecutionEvent, WorkflowLimits
+from agentops_lab.retrieval.sec import TICKER
 
 
 def main() -> int:
@@ -28,15 +24,8 @@ def main() -> int:
     question = args.pop("question")
     try:
         limits = WorkflowLimits.model_validate(args)
-        request = InvestmentRequest(company=COMPANY, ticker=ticker)
-        if question is not None:
-            request = InvestmentRequest(company=COMPANY, ticker=ticker, question=question)
-        model = load_bedrock_model(
-            max_tokens=limits.max_output_tokens, default_model_id=DEFAULT_MODEL
-        )
-        store = load_filing_store(embedding_attempts=1)
-        reasoner = build_agent_reasoner(model)
-        graph = build_investment_graph(reasoner, store, limits=limits)
+        request = build_request(ticker, question)
+        model, graph = load_analysis(limits)
     except Exception as error:
         print(
             f"Investment analysis configuration failed ({type(error).__name__}).", file=sys.stderr

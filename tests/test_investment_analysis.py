@@ -1,10 +1,14 @@
 import json
 import sys
-from threading import Barrier
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, Event
 from unittest.mock import Mock
 
 import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
+from agentops_lab import analysis, server
 from agentops_lab.agents.judge import match_quote
 from agentops_lab.cli import investment_analysis as cli
 from agentops_lab.models.workflow import (
@@ -417,9 +421,9 @@ def test_cli_streams_public_progress_and_writes_valid_report(scenario, monkeypat
     model = Mock(model_id="eu.amazon.nova-pro-v1:0", region_name="eu-central-1")
     load_model = Mock(return_value=model)
     load_store = Mock(return_value=scenario.store)
-    monkeypatch.setattr(cli, "load_bedrock_model", load_model)
-    monkeypatch.setattr(cli, "load_filing_store", load_store)
-    monkeypatch.setattr(cli, "build_agent_reasoner", lambda _: scenario.reasoner)
+    monkeypatch.setattr(analysis, "load_bedrock_model", load_model)
+    monkeypatch.setattr(analysis, "load_filing_store", load_store)
+    monkeypatch.setattr(analysis, "build_agent_reasoner", lambda _: scenario.reasoner)
     monkeypatch.setattr(sys, "argv", ["agentops-analyze", "--ticker", "nvda"])
     assert cli.main() == 0
     result = capsys.readouterr()
@@ -427,3 +431,89 @@ def test_cli_streams_public_progress_and_writes_valid_report(scenario, monkeypat
     assert InvestmentReport.model_validate_json(result.out).status == "completed"
     load_model.assert_called_once_with(max_tokens=1600, default_model_id=model.model_id)
     load_store.assert_called_once_with(embedding_attempts=1)
+
+
+def test_http_invocation_returns_report_and_traces(scenario, monkeypatch):
+    load = Mock(return_value=(None, scenario.graph()))
+    monkeypatch.setattr(server, "load_analysis", load)
+    with TestClient(server.app) as client:
+        load.assert_called_once_with(WorkflowLimits())
+        assert client.get("/ping").json() == {"status": "Healthy"}
+        response = client.post(
+            "/invocations", json={"ticker": "nvda", "question": "What drove growth?"}
+        )
+        second_response = client.post("/invocations", json={"ticker": "NVDA"})
+    assert response.status_code == 200
+    report = InvestmentReport.model_validate(response.json())
+    assert report.ticker == "NVDA"
+    assert report.question == "What drove growth?"
+    assert report.status == "completed"
+    assert report.events and report.model_calls and report.retrieval
+    assert second_response.status_code == 200
+    second_report = InvestmentReport.model_validate(second_response.json())
+    assert second_report.question == REQUEST.question
+    assert second_report.run_id != report.run_id
+    assert all(event.run_id == second_report.run_id for event in second_report.events)
+    load.assert_called_once_with(WorkflowLimits())
+
+
+def test_http_missing_source_bucket_prevents_startup(monkeypatch):
+    monkeypatch.delenv("SEC_SOURCE_BUCKET", raising=False)
+    monkeypatch.setattr(analysis, "load_bedrock_model", Mock())
+    with pytest.raises(ValidationError, match="source_bucket"), TestClient(server.app):
+        pytest.fail("Server accepted traffic with a missing source bucket")
+
+
+def test_http_rejects_unsupported_input_before_analysis(monkeypatch):
+    graph = Mock()
+    monkeypatch.setattr(server, "load_analysis", lambda _: (None, graph))
+    with TestClient(server.app) as client:
+        assert client.post("/invocations", json={"ticker": "MSFT"}).status_code == 400
+        missing_ticker = client.post("/invocations", json={"question": "What drove growth?"})
+        assert missing_ticker.status_code == 422
+    graph.invoke.assert_not_called()
+
+
+def test_http_failed_analysis_preserves_report(scenario, monkeypatch):
+    scenario.missing_review = True
+    monkeypatch.setattr(server, "load_analysis", lambda _: (None, scenario.graph()))
+    with TestClient(server.app) as client:
+        response = client.post("/invocations", json={"ticker": "NVDA"})
+        assert client.get("/ping").json() == {"status": "Healthy"}
+    assert response.status_code == 200
+    assert InvestmentReport.model_validate(response.json()).status == "failed"
+
+
+def test_http_unexpected_failure_returns_500_and_resets_health(monkeypatch):
+    graph = Mock()
+    graph.invoke.side_effect = RuntimeError("internal detail")
+    monkeypatch.setattr(server, "load_analysis", lambda _: (None, graph))
+    with TestClient(server.app) as client:
+        response = client.post("/invocations", json={"ticker": "NVDA"})
+        assert response.status_code == 500
+        assert response.json() == {"detail": "Investment analysis failed."}
+        assert client.get("/ping").json() == {"status": "Healthy"}
+
+
+def test_http_ping_stays_available_during_analysis(scenario, monkeypatch):
+    started = Event()
+    finish = Event()
+    report = scenario.run()
+
+    def run_analysis(_request):
+        started.set()
+        assert finish.wait(timeout=5)
+        return {"final_report": report}
+
+    graph = Mock()
+    graph.invoke.side_effect = run_analysis
+    monkeypatch.setattr(server, "load_analysis", lambda _: (None, graph))
+    with TestClient(server.app) as client, ThreadPoolExecutor(max_workers=1) as executor:
+        invocation = executor.submit(client.post, "/invocations", json={"ticker": "NVDA"})
+        try:
+            assert started.wait(timeout=5)
+            assert client.get("/ping").json() == {"status": "HealthyBusy"}
+        finally:
+            finish.set()
+        assert invocation.result(timeout=5).status_code == 200
+        assert client.get("/ping").json() == {"status": "Healthy"}
