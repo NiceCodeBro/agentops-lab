@@ -1,13 +1,13 @@
 import pytest
 from botocore.stub import ANY
 from langchain_core.messages import BaseMessage, HumanMessage
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from agentops_lab.bedrock import build_agent_reasoner, build_structured_model, load_bedrock_model
 
 
 class Summary(BaseModel):
-    summary: str
+    summary: str = Field(max_length=32)
 
 
 def test_json_mode_uses_caller_schema_and_preserves_first_message(bedrock_stub):
@@ -41,7 +41,7 @@ def test_json_mode_uses_caller_schema_and_preserves_first_message(bedrock_stub):
 
 
 @pytest.mark.parametrize(
-    ("content", "output", "validation_codes"),
+    ("content", "output", "validation_issues"),
     [
         ('{"summary":"One public finding"}', Summary(summary="One public finding"), ()),
         (
@@ -49,11 +49,12 @@ def test_json_mode_uses_caller_schema_and_preserves_first_message(bedrock_stub):
             Summary(summary="One public finding"),
             (),
         ),
-        ('{"summary":["private malformed output"]}', None, ("string_type",)),
+        ('{"summary":"' + "x" * 33 + '"}', None, ("summary: string_too_long (max_length=32)",)),
+        ('{"summary":["private malformed output"]}', None, ("summary: string_type",)),
     ],
 )
 def test_investment_reasoner_preserves_usage_without_exposing_raw_reply(
-    bedrock_stub, content, output, validation_codes
+    bedrock_stub, content, output, validation_issues
 ):
     bedrock_stub.add_response(
         "converse",
@@ -75,5 +76,26 @@ def test_investment_reasoner_preserves_usage_without_exposing_raw_reply(
     reply = reasoner(Summary, [HumanMessage("Summarize.")])
     assert reply.output == output
     assert (reply.input_tokens, reply.output_tokens) == (12, 5)
-    assert reply.validation_codes == validation_codes
+    assert reply.validation_issues == validation_issues
     assert "private malformed output" not in repr(reply)
+
+
+def test_judge_validation_identifies_nested_limit_without_exposing_model_text():
+    from pydantic import ValidationError
+
+    from agentops_lab.bedrock import _validation_issues
+    from agentops_lab.models.workflow import JudgeReview
+
+    follow_up = {
+        "question": "Example?",
+        "reason": "Example",
+        "evidence_needed": "Example",
+        "query": None,
+        "affected_claim_ids": ["private claim"] * 7,
+    }
+    with pytest.raises(ValidationError) as caught:
+        JudgeReview.model_validate({"reviews": [], "follow_ups": [follow_up], "private key": 1})
+    assert _validation_issues(JudgeReview, caught.value) == (
+        "extra_forbidden",
+        "follow_ups[0].affected_claim_ids: too_long (max_length=6)",
+    )

@@ -81,19 +81,42 @@ def build_agent_reasoner(model: ChatBedrockConverse) -> Reasoner:
         if text.startswith("```json\n") and text.endswith("\n```"):
             text = text.removeprefix("```json\n").removesuffix("\n```")
         output = None
-        validation_codes = ()
+        validation_issues = ()
         if stop_reason != "max_tokens":
             try:
                 output = schema.model_validate_json(text)
             except ValidationError as error:
-                issues = error.errors(include_input=False, include_context=False, include_url=False)
-                validation_codes = tuple(sorted({item["type"] for item in issues}))
+                validation_issues = _validation_issues(schema, error)
         return ReasoningReply(
             output=output,
             input_tokens=usage.get("input_tokens"),
             output_tokens=usage.get("output_tokens"),
             stop_reason=stop_reason,
-            validation_codes=validation_codes,
+            validation_issues=validation_issues,
         )
 
     return invoke
+
+
+def _validation_issues(schema: type[BaseModel], error: ValidationError) -> tuple[str, ...]:
+    """Report only declared field names, list positions and schema limits."""
+    definition = schema.model_json_schema()
+    models = [definition, *definition.get("$defs", {}).values()]
+    fields = {name for model in models for name in model.get("properties", {})}
+    details = set()
+    for issue in error.errors(include_input=False, include_url=False):
+        code = issue["type"]
+        parts = []
+        for part in issue["loc"]:
+            if isinstance(part, int):
+                parts.append(f"[{part}]")
+            elif part in fields and code != "extra_forbidden":
+                parts.append(("." if parts else "") + part)
+            else:
+                break
+        detail = f"{''.join(parts)}: {code}" if parts else code
+        limit = issue.get("ctx", {}).get("max_length")
+        if isinstance(limit, int):
+            detail += f" (max_length={limit})"
+        details.add(detail)
+    return tuple(sorted(details))

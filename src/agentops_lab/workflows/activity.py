@@ -55,9 +55,9 @@ class NodeActivity:
             reply = reasoner(schema, messages)
             if reply.stop_reason == "max_tokens":
                 self.fail("The model reached the output token limit.")
-            elif reply.validation_codes:
-                codes = ", ".join(reply.validation_codes)
-                self.fail(f"Structured model output failed validation ({codes}).")
+            elif reply.validation_issues:
+                details = ", ".join(reply.validation_issues)
+                self.fail(f"Structured model output failed validation ({details}).")
             else:
                 output = schema.model_validate(reply.output)
         except Exception as error:

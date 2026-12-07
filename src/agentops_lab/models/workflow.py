@@ -40,7 +40,7 @@ class ReasoningReply:
     input_tokens: int | None = None
     output_tokens: int | None = None
     stop_reason: str | None = None
-    validation_codes: tuple[str, ...] = ()
+    validation_issues: tuple[str, ...] = ()
 
 
 type Reasoner = Callable[[type[BaseModel], list[BaseMessage]], ReasoningReply]
