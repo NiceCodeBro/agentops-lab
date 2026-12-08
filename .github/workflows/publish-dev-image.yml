@@ -51,7 +51,8 @@ jobs:
 
       - name: Build ARM64 image
         run: |
-          docker build --platform linux/arm64 --tag "agentops-lab:$IMAGE_TAG" .
+          docker build --platform linux/arm64 --build-arg "AGENTOPS_COMMIT_SHA=$GITHUB_SHA" \
+            --tag "agentops-lab:$IMAGE_TAG" .
           test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "agentops-lab:$IMAGE_TAG")" = linux/arm64
 
       - name: Assume the Dev ECR publishing role

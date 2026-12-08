@@ -1,6 +1,7 @@
 """Expose the investment workflow through the AgentCore Runtime HTTP contract."""
 
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -11,6 +12,7 @@ from pydantic import BaseModel, ConfigDict
 from agentops_lab.analysis import build_request, load_analysis
 from agentops_lab.models.workflow import (
     InvestmentReport,
+    ReportMetadata,
     ShortText,
     WorkflowLimits,
 )
@@ -23,6 +25,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     _, graph = load_analysis(WorkflowLimits())
     app.state.graph = graph
     app.state.active_invocations = 0
+    commit_sha = os.environ.get("AGENTOPS_COMMIT_SHA")
+    app.state.metadata = ReportMetadata(commit_sha=commit_sha) if commit_sha else None
     yield
 
 
@@ -53,7 +57,7 @@ async def invoke(payload: Invocation, request: Request) -> InvestmentReport:
     try:
         # Bedrock and S3 calls are synchronous. Keep the event loop free for health checks.
         result = await run_in_threadpool(runtime.graph.invoke, {"request": analysis_request})
-        return result["final_report"]
+        return result["final_report"].model_copy(update={"metadata": runtime.metadata})
     except Exception as error:
         logger.error("Investment analysis failed (%s).", type(error).__name__)
         raise HTTPException(status_code=500, detail="Investment analysis failed.") from error

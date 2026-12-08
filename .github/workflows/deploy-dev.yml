@@ -1,0 +1,110 @@
+name: Deploy Dev
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Immutable image tag in the Dev ECR repository
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-agentcore-dev
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-central-1
+  AWS_PAGER: ""
+  TF_IN_AUTOMATION: "1"
+  TF_VAR_aws_account_id: ${{ vars.AWS_DEV_ACCOUNT_ID }}
+  STATE_BUCKET: ${{ vars.AWS_DEV_TERRAFORM_STATE_BUCKET }}
+  IMAGE_TAG: ${{ inputs.image_tag }}
+
+jobs:
+  plan:
+    name: Plan dev release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    env:
+      TF_VAR_source_bucket_name: ${{ vars.AWS_DEV_SOURCE_BUCKET }}
+      TF_VAR_vector_bucket_name: ${{ vars.AWS_DEV_VECTOR_BUCKET }}
+      TF_VAR_vector_index_name: ${{ vars.AWS_DEV_VECTOR_INDEX || 'nvda-10k-v1' }}
+      TF_VAR_embedding_dimensions: ${{ vars.AWS_DEV_EMBEDDING_DIMENSIONS || '256' }}
+      TF_VAR_reasoning_profile_id: ${{ vars.AWS_DEV_REASONING_PROFILE_ID || 'eu.amazon.nova-pro-v1:0' }}
+    outputs:
+      plan_key: ${{ steps.plan.outputs.plan_key }}
+      plan_version: ${{ steps.plan.outputs.plan_version }}
+      plan_checksum: ${{ steps.plan.outputs.plan_checksum }}
+      image_digest: ${{ steps.plan.outputs.image_digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify deployment approval is configured
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/deploy-dev.sh check-approval
+      - name: Install Terraform
+        run: bash .github/scripts/deploy-dev.sh install
+      - name: Assume the dev plan role
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_DEV_TERRAFORM_PLAN_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          allowed-account-ids: ${{ env.TF_VAR_aws_account_id }}
+          mask-aws-account-id: true
+      - name: Save and summarize the plan
+        id: plan
+        run: bash .github/scripts/deploy-dev.sh plan
+
+  apply:
+    name: Apply approved plan and smoke test
+    needs: plan
+    if: github.ref == 'refs/heads/main'
+    environment: dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify approval for this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/deploy-dev.sh check-approval --reviewed
+      - name: Install Terraform
+        run: bash .github/scripts/deploy-dev.sh install
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.5"
+          python-version: "3.12"
+          require-checksums: true
+      - name: Install locked smoke test dependencies
+        run: uv sync --locked --no-dev
+      - name: Assume the dev apply role
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_DEV_TERRAFORM_APPLY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          allowed-account-ids: ${{ env.TF_VAR_aws_account_id }}
+          mask-aws-account-id: true
+      - name: Apply and verify the selected image
+        env:
+          PLAN_KEY: ${{ needs.plan.outputs.plan_key }}
+          PLAN_VERSION: ${{ needs.plan.outputs.plan_version }}
+          PLAN_CHECKSUM: ${{ needs.plan.outputs.plan_checksum }}
+          IMAGE_DIGEST: ${{ needs.plan.outputs.image_digest }}
+        run: bash .github/scripts/deploy-dev.sh apply

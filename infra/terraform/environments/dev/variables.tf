@@ -66,6 +66,17 @@ variable "runtime_image_tag" {
   }
 }
 
+variable "runtime_image_digest" {
+  description = "ECR manifest digest for the selected release. Use the tag alone during migration to retain the current container URI."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.runtime_image_digest == null ? true : can(regex("^sha256:[0-9a-f]{64}$", var.runtime_image_digest))
+    error_message = "Supply an ECR SHA-256 manifest digest."
+  }
+}
+
 variable "reasoning_profile_id" {
   description = "EU system inference profile used by the investment workflow."
   type        = string

@@ -43,7 +43,7 @@ SEC research defaults to the Nova Pro EU profile when `BEDROCK_MODEL_ID` is unse
 
 ## Terraform setup and lifecycle
 
-The [dev environment](../infra/terraform/environments/dev/) uses the official HashiCorp AWS provider and is scoped to `eu-central-1`. It manages one S3 source bucket with all four public access blocks and SSE-S3, plus one S3 vector bucket and its 256-dimensional cosine index. Vector buckets always block public access and the index inherits SSE-S3 from its bucket. Terraform uses local state for this sandbox. Keep the state, saved plans, and actual variable values private. Keep `.terraform.lock.hcl` in Git. [Vector bucket access](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors.html) · [Vector encryption](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-data-encryption.html)
+The [dev environment](../infra/terraform/environments/dev/) uses the official HashiCorp AWS provider and is scoped to `eu-central-1`. It manages one S3 source bucket with all four public access blocks and SSE-S3, plus one S3 vector bucket and its 256-dimensional cosine index. Vector buckets always block public access and the index inherits SSE-S3 from its bucket. Dev Terraform state uses the private S3 backend with native locking and versioning. Keep state, saved plans, and actual variable values private. Keep `.terraform.lock.hcl` in Git. [Terraform S3 backend](https://developer.hashicorp.com/terraform/language/backend/s3) · [Vector bucket access](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors.html)
 
 From the repository root, configure the sandbox account and names:
 
@@ -57,10 +57,10 @@ aws sts get-caller-identity --region eu-central-1 --query Account --output text
 
 Compare the STS result with the expected sandbox account before writing it to `terraform.tfvars`. Terraform's `allowed_account_ids` check enforces that account during planning and apply. With a current AWS CLI, check the exact source bucket using `aws s3api head-bucket` with `--expected-bucket-owner`, and the vector bucket and index using `aws s3vectors get-vector-bucket` and `get-index`, all against `eu-central-1`. Investigate permission errors before proceeding. If any pilot resource already exists and is unmanaged, import it into this state using its existing name or ARN. Check for an owning Terraform state before importing. [AWS provider account guard](https://registry.terraform.io/providers/hashicorp/aws/latest/docs) · [Terraform import](https://developer.hashicorp.com/terraform/cli/commands/import)
 
-Initialize the locked provider, then validate and review a saved plan:
+Complete the [one-time state migration](#configure-deployment-and-migrate-dev-state) before initializing this checkout for operator work. Use Terraform 1.17.2 to match Actions. Initialize the backend and locked provider, then validate and review a saved plan:
 
 ```sh
-terraform init -lockfile=readonly
+terraform init -lockfile=readonly -backend-config="bucket=$STATE_BUCKET"
 terraform fmt -check
 terraform validate
 terraform plan -out=sec-dev.tfplan
@@ -73,25 +73,35 @@ Apply only after explicit deployment approval, using `terraform apply sec-dev.tf
 
 ```mermaid
 flowchart LR
-    Bootstrap["Terraform bootstrap"] --> ECR["Private ECR repository"]
-    Bootstrap --> Role["Runtime IAM role and policy"]
-    CI["Successful CI on main"] --> Build["Manually run Publish Dev image"]
-    Build --> Push["Build and push immutable ARM64 image"]
-    ECR --> Push
-    Push --> Release["Set runtime_image_tag and apply reviewed plan"]
-    Role --> Release
-    Release --> Runtime["AgentCore Runtime"]
-    Runtime --> Check["Invoke and check report status"]
+    CI["Successful CI on main"] --> Publish["Manually publish ARM64 image to ECR"]
+    Publish --> Dispatch["Manually run Deploy Dev with image_tag"]
+    Dispatch --> Plan["Pin digest and save the plan in private S3"]
+    Plan --> Approval["Review the plan summary and approve dev"]
+    Approval --> Apply["Apply the saved plan"]
+    Apply --> Check["Verify DEFAULT endpoint and run NVDA smoke test"]
 ```
 
-1. **Bootstrap.** For a new environment, leave `runtime_image_tag` unset during bootstrap. The release resources are the private ECR repository, the runtime IAM role and policy, and the GitHub OIDC provider and ECR publishing role and policy. If the account already has an OIDC provider for GitHub, coordinate ownership and reuse it before applying. Review the saved plan before applying.
-2. **Configure image publishing.** Set the repository Actions secret `AWS_DEV_ECR_PUBLISH_ROLE_ARN` to the Terraform output `github_ecr_publish_role_arn`. The AWS role trusts the `Publish Dev image` workflow on this repository's `main` branch and grants access to publish to `agentops-lab-dev`. [GitHub OIDC for AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
-3. **Publish the tested commit.** Once CI for the latest `main` commit is green, open **Actions → Publish Dev image → Run workflow** and select `main`. The workflow checks CI for that exact commit, builds on ARM64, and records the immutable `git-<full-commit-sha>` tag and ECR digest in the run summary.
-4. **Deploy from Terraform.** Set the published tag as `runtime_image_tag` in the ignored local dev variables. Review a new saved plan. A first deployment adds the runtime, and subsequent releases update its image. Apply the reviewed plan from the dev Terraform directory. Keep the previous image tag for rollback. Removing the tag requests deletion, which Terraform guards with `prevent_destroy`.
+1. **Publish.** Once CI for the latest `main` commit is green, open **Actions → Publish Dev image → Run workflow** and select `main`. The workflow uses the existing `AWS_DEV_ECR_PUBLISH_ROLE_ARN` repository secret. It records the immutable tag `git-<full-commit-sha>` and ECR digest in the run summary.
+2. **Plan.** Open **Actions → Deploy Dev → Run workflow**, select `main`, and enter that tag as `image_tag`. The workflow verifies the tag in ECR and pins the plan to the manifest digest. Only an image update on the existing runtime or a no-op can proceed. Review the current image, selected tag, target digest, and plan checksum in the GitHub run summary. The binary plan stays in private S3.
+3. **Approve.** In the workflow run, select **Review deployments**, choose `dev`, and approve the plan you reviewed. The apply job verifies the approval, retrieves the exact S3 object version, checks its SHA-256, and applies that saved plan. Dispatch a fresh run if state has changed or the saved plan has expired. Plans expire after seven days.
+4. **Verify.** The workflow waits for `DEFAULT` to serve the selected image and runtime version, then runs the existing NVDA scenarios. Technical failures fail the run. A valid `insufficient_evidence` report is shown separately in the run summary. New images report `metadata.commit_sha`, which the smoke test checks against full commit tags when metadata is available.
 
-The runtime uses HTTP with IAM authentication. The deployer needs permission to pass the execution role. The caller needs `bedrock-agentcore:InvokeAgentRuntime` on the deployed runtime endpoint. The execution role reads NVDA source objects and searches the existing index, invokes Titan and the selected Bedrock profile, and writes runtime logs. Use the existing sandbox profile for operator commands and the execution role inside the container.
+**Rollback.** Retain the previous tag in ECR and record it with each release. After a failed deployment or smoke test, dispatch **Deploy Dev** with that previous tag. Review and approve the new plan, then check the same smoke results. A failed smoke test can leave the new image deployed.
 
-Budget for ECR image storage and CloudWatch Logs alongside session compute, Bedrock tokens and SEC retrieval. [AgentCore pricing](https://aws.amazon.com/bedrock/agentcore/pricing/) · [ECR pricing](https://aws.amazon.com/ecr/pricing/) · [Runtime permissions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-permissions.html)
+GitHub serializes deploy workflow runs, including approvals. Terraform locks remote state during plan and apply. Coordinate operator changes with the workflow, especially while a plan is awaiting approval. For separate operator-managed infrastructure changes after the first digest-pinned release, supply the currently deployed `runtime_image_digest` when planning to preserve the running image.
+
+### Configure deployment and migrate dev state
+
+Treat bootstrap, state migration, and the first live deployment as separately approved operations. The deployment workflow assumes the dev runtime, ECR repository, and GitHub OIDC provider already exist. The current local dev state owns those three resources.
+
+1. **Configure GitHub.** Create the `dev` environment with at least one required reviewer. Disable administrator bypass. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a single branch rule for `main`. The workflow checks the reviewer and branch settings before planning, then checks that `dev` approval is recorded for the run before assuming the apply role. [GitHub deployment environments](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment)
+2. **Prepare AWS bootstrap.** In [`infra/terraform/bootstrap/dev-deploy`](../infra/terraform/bootstrap/dev-deploy/), create an ignored `terraform.tfvars` with `aws_account_id`, `agent_runtime_arn`, `source_bucket_name`, and `vector_bucket_name`, using the verified sandbox account and existing dev state's `agent_runtime_arn` and `ingestion_environment` outputs. Set `AWS_PROFILE` to the sandbox SSO profile. Run `terraform init -lockfile=readonly`, `terraform plan -out=bootstrap.tfplan`, and `terraform show bootstrap.tfplan`. After AWS bootstrap approval, apply that saved plan. The bootstrap root holds a separate operator-owned local state. Keep its state and backups private. It shares the existing account OIDC provider and creates the dev plan and apply roles plus one private, encrypted, versioned S3 bucket. Only the apply role can write dev state or update the runtime.
+3. **Prepare migration.** Preserve a private backup of the original `infra/terraform/environments/dev/terraform.tfstate`. In that directory, point `STATE_BUCKET` at the bootstrap output `terraform_state_bucket`. Use the same original input values, including the currently deployed `runtime_image_tag`. Leave `runtime_image_digest` unset for this verification while the deployed URI still uses a tag. Freeze dev Terraform writes and confirm the target state key has never been initialized.
+4. **Migrate after approval.** Run `terraform init -lockfile=readonly -migrate-state -backend-config="bucket=$STATE_BUCKET"` from the original dev working directory and confirm the copy. Pull the remote state into a private verification file. Compare its lineage, managed resource addresses, and `agent_runtime_arn` to the local backup. Run `terraform plan -detailed-exitcode` with the current image and require exit code `0`. That plan must run with locking enabled. If the comparison or no-op check fails, resolve the discrepancy before dispatching **Deploy Dev**. Keep the backup and use the S3 backend for subsequent dev operations.
+5. **Set Actions configuration.** Add repository variables `AWS_DEV_ACCOUNT_ID`, `AWS_DEV_TERRAFORM_STATE_BUCKET`, `AWS_DEV_SOURCE_BUCKET`, and `AWS_DEV_VECTOR_BUCKET`. Set `AWS_DEV_VECTOR_INDEX`, `AWS_DEV_EMBEDDING_DIMENSIONS`, and `AWS_DEV_REASONING_PROFILE_ID` if the existing environment differs from the defaults. Set `AWS_DEV_TERRAFORM_PLAN_ROLE_ARN` as a repository Actions secret and `AWS_DEV_TERRAFORM_APPLY_ROLE_ARN` as a `dev` environment secret, using the bootstrap role outputs. Keep the existing publish role secret. Both deployment jobs use short-lived AWS OIDC credentials.
+6. **Verify first use after live deployment approval.** Run the workflow with a known ECR tag. Verify that the plan job can acquire and release the S3 lock, GitHub pauses for `dev` review, and the apply job uses the recorded plan object version. Confirm that the endpoint is ready and both smoke results appear in the summary. Use a fresh dispatch for another attempt after a failed apply.
+
+The runtime uses HTTP with IAM authentication. Its execution role reads the existing SEC excerpts and index, invokes the configured Bedrock models, and writes runtime logs. Deployment smoke requests incur AgentCore and Bedrock usage. [AgentCore pricing](https://aws.amazon.com/bedrock/agentcore/pricing/) · [Runtime permissions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-permissions.html)
 
 ### Invoke the deployed runtime
 
@@ -104,6 +114,6 @@ uv run --locked python -m agentops_lab.cli.agentcore_smoke \
   --runtime-arn "$AGENT_RUNTIME_ARN" --output-dir /tmp/agentops-smoke
 ```
 
-The smoke test checks the default analysis and the export-control question. It prints each report status, duration, and call count. It exits with code 1 if either report fails, returns insufficient evidence, or contains an unresolved citation among accepted claims. Each valid report is saved as JSON when `--output-dir` is set. Both requests incur AWS usage. [Observed smoke tests](research.md#agentcore-smoke-tests)
+The command checks the default analysis and the export-control question. It reports technical smoke and research evidence separately for each scenario. The default exit code remains strict and is `1` for insufficient evidence. Pass `--deployment` for the CI behavior. That mode still fails on HTTP, session, or schema errors, failed reports, request mismatches, and unresolved citation references among accepted claims. Each valid report is saved as JSON when `--output-dir` is set. [Observed smoke tests](research.md#agentcore-smoke-tests)
 
-A generated report can have HTTP 200 and `status: failed`. Inspect its `errors`, `events`, and `model_calls` to see which stage stopped. The citation check verifies that IDs in accepted claims and quotes resolve to sources in the report. Assessing factual support requires reading the cited excerpts.
+A generated report can have HTTP 200 and `status: failed`. Inspect its `errors`, `events`, and `model_calls` to see which stage stopped. The citation check verifies that IDs in accepted claims and quotes resolve to sources in the report. Use the existing [research evaluation](research.md#research-quality-evaluation) and review the cited excerpts to assess factual support.

@@ -186,6 +186,10 @@ class ReviewedClaim(WorkflowModel):
     decision: ClaimDecision
 
 
+class ReportMetadata(WorkflowModel):
+    commit_sha: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{40}$")]
+
+
 class InvestmentReport(WorkflowModel):
     run_id: NonEmptyText
     company: NonEmptyText
@@ -208,6 +212,7 @@ class InvestmentReport(WorkflowModel):
     elapsed_ms: int
     events: list[ExecutionEvent]
     errors: list[WorkflowIssue]
+    metadata: ReportMetadata | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class InvestmentInput(TypedDict):

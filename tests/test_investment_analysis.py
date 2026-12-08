@@ -444,6 +444,7 @@ def test_cli_streams_public_progress_and_writes_valid_report(scenario, monkeypat
 
 
 def test_http_invocation_returns_report_and_traces(scenario, monkeypatch):
+    monkeypatch.delenv("AGENTOPS_COMMIT_SHA", raising=False)
     load = Mock(return_value=(None, scenario.graph()))
     monkeypatch.setattr(server, "load_analysis", load)
     with TestClient(server.app) as client:
@@ -458,6 +459,7 @@ def test_http_invocation_returns_report_and_traces(scenario, monkeypatch):
     assert report.ticker == "NVDA"
     assert report.question == "What drove growth?"
     assert report.status == "completed"
+    assert "metadata" not in response.json()
     assert report.events and report.model_calls and report.retrieval
     assert second_response.status_code == 200
     second_report = InvestmentReport.model_validate(second_response.json())
@@ -467,9 +469,29 @@ def test_http_invocation_returns_report_and_traces(scenario, monkeypatch):
     load.assert_called_once_with(WorkflowLimits())
 
 
-@pytest.mark.parametrize("first_result", ["completed", "failed", "unresolved_citation"])
+def test_http_invocation_reports_the_built_commit(scenario, monkeypatch):
+    commit = "a" * 40
+    monkeypatch.setenv("AGENTOPS_COMMIT_SHA", commit)
+    monkeypatch.setattr(server, "load_analysis", lambda _: (None, scenario.graph()))
+
+    with TestClient(server.app) as client:
+        response = client.post("/invocations", json={"ticker": "NVDA"})
+
+    assert response.json()["metadata"] == {"commit_sha": commit}
+
+
+@pytest.mark.parametrize(
+    ("first_result", "deployment", "exit_code"),
+    [
+        ("completed", False, 0),
+        ("failed", True, 1),
+        ("unresolved_citation", True, 1),
+        ("insufficient_evidence", False, 1),
+        ("insufficient_evidence", True, 0),
+    ],
+)
 def test_agentcore_smoke_runs_both_scenarios_and_stops_sessions(
-    scenario, first_result, monkeypatch, tmp_path, capsys
+    scenario, first_result, deployment, exit_code, monkeypatch, tmp_path, capsys
 ):
     report = scenario.run()
     focused = report.model_copy(update={"question": agentcore_smoke.SCENARIOS["export-controls"]})
@@ -477,17 +499,28 @@ def test_agentcore_smoke_runs_both_scenarios_and_stops_sessions(
         report = report.model_copy(update={"status": "failed"})
     elif first_result == "unresolved_citation":
         report = report.model_copy(update={"sources": []})
+    elif first_result == "insufficient_evidence":
+        report = report.model_copy(
+            update={
+                "status": "insufficient_evidence",
+                "key_findings": [],
+                "material_risks": [],
+                "bullish_arguments": [],
+                "bearish_arguments": [],
+            }
+        )
     bodies = [BytesIO(result.model_dump_json().encode()) for result in (report, focused)]
     client = Mock()
     client.invoke_agent_runtime.side_effect = [
         {"statusCode": 200, "response": body} for body in bodies
     ]
     monkeypatch.setattr(agentcore_smoke.boto3, "client", lambda *args, **kwargs: client)
-    monkeypatch.setattr(
-        sys, "argv", ["agentcore_smoke", "--runtime-arn", "runtime", "--output-dir", str(tmp_path)]
-    )
+    argv = ["agentcore_smoke", "--runtime-arn", "runtime", "--output-dir", str(tmp_path)]
+    if deployment:
+        argv.append("--deployment")
+    monkeypatch.setattr(sys, "argv", argv)
 
-    assert agentcore_smoke.main() == int(first_result != "completed")
+    assert agentcore_smoke.main() == exit_code
     invocations = [call.kwargs for call in client.invoke_agent_runtime.call_args_list]
     assert [json.loads(call["payload"]) for call in invocations] == [
         {"ticker": "NVDA"},
@@ -500,7 +533,38 @@ def test_agentcore_smoke_runs_both_scenarios_and_stops_sessions(
     ] == (session_ids)
     assert all(body.closed for body in bodies)
     assert {path.name for path in tmp_path.iterdir()} == {"default.json", "export-controls.json"}
-    assert ("default:" in capsys.readouterr().err) == (first_result != "completed")
+    result = capsys.readouterr()
+    assert ("default:" in result.err) == (first_result in {"failed", "unresolved_citation"})
+    if first_result == "insufficient_evidence":
+        assert (
+            "default: technical smoke passed, research evidence insufficient evidence" in result.out
+        )
+
+
+def test_agentcore_smoke_waits_for_the_approved_image_and_live_version(monkeypatch):
+    image = (
+        "123456789012.dkr.ecr.eu-central-1.amazonaws.com/agentops-lab-dev@" + "sha256:" + "a" * 64
+    )
+    client = Mock()
+    runtime = {
+        "status": "READY",
+        "agentRuntimeVersion": "3",
+        "agentRuntimeArtifact": {"containerConfiguration": {"containerUri": image}},
+    }
+    client.get_agent_runtime.return_value = runtime
+    client.get_agent_runtime_endpoint.side_effect = [
+        {"status": "READY", "liveVersion": "2"},
+        {"status": "READY", "liveVersion": "3"},
+    ]
+    sleep = Mock()
+    monkeypatch.setattr(agentcore_smoke, "sleep", sleep)
+
+    agentcore_smoke.wait_for_image(client, "arn:example:runtime/dev-id", image)
+
+    sleep.assert_called_once_with(5)
+    client.get_agent_runtime_endpoint.assert_called_with(
+        agentRuntimeId="dev-id", endpointName="DEFAULT"
+    )
 
 
 def test_http_missing_source_bucket_prevents_startup(monkeypatch):

@@ -86,14 +86,14 @@ resource "aws_iam_role_policy" "runtime" {
 }
 
 resource "aws_bedrockagentcore_agent_runtime" "analysis" {
-  count              = var.runtime_image_tag == null ? 0 : 1
+  count              = var.runtime_image_tag == null && var.runtime_image_digest == null ? 0 : 1
   agent_runtime_name = local.runtime_name
   role_arn           = aws_iam_role.runtime.arn
   depends_on         = [aws_iam_role_policy.runtime]
 
   agent_runtime_artifact {
     container_configuration {
-      container_uri = "${aws_ecr_repository.agent.repository_url}:${var.runtime_image_tag}"
+      container_uri = var.runtime_image_digest != null ? "${aws_ecr_repository.agent.repository_url}@${var.runtime_image_digest}" : "${aws_ecr_repository.agent.repository_url}:${var.runtime_image_tag}"
     }
   }
 
