@@ -292,6 +292,7 @@ def test_invalid_ids_and_fabricated_quotes_are_rejected_before_semantic_review(s
 
 
 def test_judge_follow_up_searches_targeted_query_and_reassesses_only_affected_claims(scenario):
+    scenario.reasoner = Mock(wraps=scenario.reasoner)
     scenario.follow_ups = [FOLLOW_UP]
     report = scenario.run()
     assert report.status == "completed"
@@ -309,6 +310,13 @@ def test_judge_follow_up_searches_targeted_query_and_reassesses_only_affected_cl
     assert len(scenario.payloads["bull"]) == len(scenario.payloads["bear"]) == 1
     assert len(report.model_calls) == 10
     assert sum(event.event_type == "evidence_requested" for event in report.events) == 1
+    judge_prompts = [
+        messages[0].text
+        for schema, messages in (call.args for call in scenario.reasoner.call_args_list)
+        if schema is JudgeReview
+    ]
+    assert len(judge_prompts) == 2
+    assert all("at most 6 distinct supplied claim IDs" in prompt for prompt in judge_prompts)
 
 
 def test_follow_up_cap_leaves_unresolved_gaps_and_disallows_a_third_round(scenario):

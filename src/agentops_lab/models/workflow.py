@@ -120,12 +120,15 @@ class ClaimDecision(WorkflowModel):
     reason: ShortText
 
 
+MAX_AFFECTED_CLAIMS = 6
+
+
 class FollowUpQuestion(WorkflowModel):
     question: ShortText
     reason: ShortText
     evidence_needed: ShortText
     query: ShortText | None
-    affected_claim_ids: list[NonEmptyText] = Field(max_length=6)
+    affected_claim_ids: list[NonEmptyText] = Field(max_length=MAX_AFFECTED_CLAIMS)
 
 
 class GapResolution(WorkflowModel):
