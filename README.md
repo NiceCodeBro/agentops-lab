@@ -13,7 +13,7 @@ uv run --locked ruff format --check .
 uv run --locked pytest
 ```
 
-The tests use stubbed AWS APIs and run offline. The `Python CI` check runs lint, formatting, and tests on pull requests targeting `main` and pushes to `main`. See the results in the repository's [Actions tab](https://github.com/NiceCodeBro/agentops-lab/actions).
+The tests use stubbed AWS APIs and run offline. The `Python CI` check runs lint, formatting, and tests on pull requests targeting `main` and pushes to `main`. On the same events, `Terraform CI` checks formatting and validates both the bootstrap and dev configurations when Terraform files, the CI workflow, or the shared Terraform installer change. See the results in the repository's [Actions tab](https://github.com/NiceCodeBro/agentops-lab/actions).
 
 ### Run the NVDA analysis
 
