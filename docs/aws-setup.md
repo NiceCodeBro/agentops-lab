@@ -75,7 +75,8 @@ Apply only after explicit deployment approval, using `terraform apply sec-dev.tf
 flowchart LR
     Bootstrap["Terraform bootstrap"] --> ECR["Private ECR repository"]
     Bootstrap --> Role["Runtime IAM role and policy"]
-    Build["Build and test ARM64 image"] --> Push["Push immutable image tag"]
+    CI["Successful CI on main"] --> Build["Manually run Publish Dev image"]
+    Build --> Push["Build and push immutable ARM64 image"]
     ECR --> Push
     Push --> Release["Set runtime_image_tag and apply reviewed plan"]
     Role --> Release
@@ -83,9 +84,10 @@ flowchart LR
     Runtime --> Check["Invoke and check report status"]
 ```
 
-1. **Bootstrap.** Leave `runtime_image_tag` unset for the first plan. With the SEC resources already in state, expect three additions: the private ECR repository `agentops-lab-dev`, the IAM role `agentops-lab-dev-runtime`, and its inline policy. Check those names and the runtime name `agentops_lab_dev` for existing ownership before first apply. The plan reads the selected Bedrock inference profile to restrict inference to its destination models. Review the saved plan and obtain approval before applying.
-2. **Publish the tested release.** After bootstrap, read `terraform output -raw agent_repository_url`. From the repository root, build and test the ARM64 image and push it to that URL with an immutable release tag, such as `git-<commit>`. Use the release operator's ECR push permissions. The runtime role only pulls images.
-3. **Enable the runtime.** Persist the published tag in the ignored dev `terraform.tfvars` as `runtime_image_tag`. Verify it with `aws ecr describe-images --repository-name agentops-lab-dev --image-ids imageTag=<tag> --region eu-central-1`. Generate a fresh plan. With bootstrap applied, expect one runtime addition and no storage changes. Apply after approval, then read `terraform output -raw agent_runtime_arn`. For later releases, change the tag and review the plan. Removing the tag after deployment would request deletion and is guarded by `prevent_destroy`.
+1. **Bootstrap.** For a new environment, leave `runtime_image_tag` unset during bootstrap. The release resources are the private ECR repository, the runtime IAM role and policy, and the GitHub OIDC provider and ECR publishing role and policy. If the account already has an OIDC provider for GitHub, coordinate ownership and reuse it before applying. Review the saved plan before applying.
+2. **Configure image publishing.** Set the repository Actions secret `AWS_DEV_ECR_PUBLISH_ROLE_ARN` to the Terraform output `github_ecr_publish_role_arn`. The AWS role trusts the `Publish Dev image` workflow on this repository's `main` branch and grants access to publish to `agentops-lab-dev`. [GitHub OIDC for AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
+3. **Publish the tested commit.** Once CI for the latest `main` commit is green, open **Actions → Publish Dev image → Run workflow** and select `main`. The workflow checks CI for that exact commit, builds on ARM64, and records the immutable `git-<full-commit-sha>` tag and ECR digest in the run summary.
+4. **Deploy from Terraform.** Set the published tag as `runtime_image_tag` in the ignored local dev variables. Review a new saved plan. A first deployment adds the runtime, and subsequent releases update its image. Apply the reviewed plan from the dev Terraform directory. Keep the previous image tag for rollback. Removing the tag requests deletion, which Terraform guards with `prevent_destroy`.
 
 The runtime uses HTTP with IAM authentication. The deployer needs permission to pass the execution role. The caller needs `bedrock-agentcore:InvokeAgentRuntime` on the deployed runtime endpoint. The execution role reads NVDA source objects and searches the existing index, invokes Titan and the selected Bedrock profile, and writes runtime logs. Use the existing sandbox profile for operator commands and the execution role inside the container.
 

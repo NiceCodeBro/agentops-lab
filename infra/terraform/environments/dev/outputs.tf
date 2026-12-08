@@ -23,6 +23,11 @@ output "agent_repository_url" {
   value = aws_ecr_repository.agent.repository_url
 }
 
+output "github_ecr_publish_role_arn" {
+  description = "Set as the AWS_DEV_ECR_PUBLISH_ROLE_ARN GitHub Actions secret."
+  value       = aws_iam_role.github_ecr_publish.arn
+}
+
 output "agent_runtime_arn" {
   value = one(aws_bedrockagentcore_agent_runtime.analysis[*].agent_runtime_arn)
 }

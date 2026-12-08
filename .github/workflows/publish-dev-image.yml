@@ -1,0 +1,85 @@
+name: Publish Dev image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-dev-image-${{ github.sha }}
+
+jobs:
+  verify-ci:
+    name: Verify main CI
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Require successful CI for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f branch=main -f event=push -f status=success -f head_sha="$GITHUB_SHA" \
+            -F per_page=1 --jq '.total_count')
+          if [[ "$count" -lt 1 ]]; then
+            echo "::error::Main CI must pass for $GITHUB_SHA before publishing."
+            exit 1
+          fi
+
+  publish:
+    name: Publish ARM64 to Dev ECR
+    needs: verify-ci
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: eu-central-1
+      ECR_REPOSITORY: agentops-lab-dev
+      IMAGE_TAG: git-${{ github.sha }}
+    steps:
+      - name: Check out the tested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Build ARM64 image
+        run: |
+          docker build --platform linux/arm64 --tag "agentops-lab:$IMAGE_TAG" .
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "agentops-lab:$IMAGE_TAG")" = linux/arm64
+
+      - name: Assume the Dev ECR publishing role
+        id: aws
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_DEV_ECR_PUBLISH_ROLE_ARN }}
+          role-session-name: publish-dev-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Publish immutable image and report its digest
+        env:
+          AWS_ACCOUNT_ID: ${{ steps.aws.outputs.aws-account-id }}
+        run: |
+          set -o pipefail
+          registry="$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
+          image="$registry/$ECR_REPOSITORY:$IMAGE_TAG"
+          image_digest() {
+            aws ecr batch-get-image --repository-name "$ECR_REPOSITORY" \
+              --image-ids imageTag="$IMAGE_TAG" --query 'images[0].imageId.imageDigest' --output text
+          }
+          digest=$(image_digest)
+          if [[ "$digest" == None ]]; then
+            aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+            docker tag "agentops-lab:$IMAGE_TAG" "$image"
+            docker push "$image"
+            digest=$(image_digest)
+          fi
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf 'Image tag: `%s`\n\nDigest: `%s`\n' "$IMAGE_TAG" "$digest" >> "$GITHUB_STEP_SUMMARY"
