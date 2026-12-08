@@ -8,10 +8,12 @@ Install Python 3.12+ and [uv](https://docs.astral.sh/uv/getting-started/installa
 
 ```sh
 uv sync --locked
+uv run --locked ruff check .
+uv run --locked ruff format --check .
 uv run --locked pytest
 ```
 
-The tests use stubbed AWS APIs and run offline.
+The tests use stubbed AWS APIs and run offline. The `Python CI` check runs lint, formatting, and tests on pull requests targeting `main` and pushes to `main`. See the results in the repository's [Actions tab](https://github.com/NiceCodeBro/agentops-lab/actions).
 
 ### Run the NVDA analysis
 
