@@ -68,7 +68,7 @@ LangGraph coordinates the workflow. LangChain calls Nova Pro through Bedrock Con
 
 ## Supervised pilot
 
-The pilot covers NVIDIA's FY2026 Form 10-K, with **96 indexed excerpts**. In the deployed AgentCore smoke test in `eu-central-1`, the default NVDA analysis completed in **22.4 seconds** using eight excerpts across two research rounds. [AgentCore smoke tests](docs/research.md#agentcore-smoke-tests) · [Invoke the deployed runtime](docs/aws-setup.md#invoke-the-deployed-runtime)
+The pilot covers NVIDIA's FY2026 Form 10-K, with **96 indexed excerpts**. In the AgentCore version 2 smoke test in `eu-central-1`, the default NVDA analysis completed in **27.8 seconds** using eight excerpts across two research rounds. The focused export-control test reproduced a Judge validation error and identified the fields that exceeded their limits. [AgentCore smoke tests](docs/research.md#agentcore-smoke-tests) · [Invoke the deployed runtime](docs/aws-setup.md#invoke-the-deployed-runtime)
 
 ## Documentation
 
