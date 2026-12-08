@@ -43,6 +43,10 @@ SEC research defaults to the Nova Pro EU profile when `BEDROCK_MODEL_ID` is unse
 
 ## Terraform setup and lifecycle
 
+`Terraform CI` runs `terraform fmt -check -diff -recursive infra/terraform` and validates both Terraform roots with the same CLI version used for deployment. Each root uses `terraform init -backend=false -input=false -lockfile=readonly` followed by `terraform validate`. These checks use the committed provider locks and require no AWS credentials or state access. Run the [one-time bootstrap and state migration](#configure-deployment-and-migrate-dev-state) manually with separate approval for each operation.
+
+When updating the AWS provider, run `terraform providers lock -platform=linux_amd64 -platform=darwin_arm64` in each root and commit the lock files. This records checksums for the GitHub runner and Apple Silicon workstations.
+
 The [dev environment](../infra/terraform/environments/dev/) uses the official HashiCorp AWS provider and is scoped to `eu-central-1`. It manages one S3 source bucket with all four public access blocks and SSE-S3, plus one S3 vector bucket and its 256-dimensional cosine index. Vector buckets always block public access and the index inherits SSE-S3 from its bucket. Dev Terraform state uses the private S3 backend with native locking and versioning. Keep state, saved plans, and actual variable values private. Keep `.terraform.lock.hcl` in Git. [Terraform S3 backend](https://developer.hashicorp.com/terraform/language/backend/s3) · [Vector bucket access](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors.html)
 
 From the repository root, configure the sandbox account and names:

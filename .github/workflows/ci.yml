@@ -38,3 +38,41 @@ jobs:
 
       - name: Run offline tests
         run: uv run --locked pytest -q
+
+  terraform:
+    name: Terraform CI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check for Terraform or CI changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null &&
+             git diff --quiet "$BASE_SHA" HEAD -- infra/terraform .github/workflows/ci.yml .github/scripts/deploy-dev.sh; then
+            echo 'validate=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'validate=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install Terraform
+        if: steps.changes.outputs.validate == 'true'
+        run: bash .github/scripts/deploy-dev.sh install
+
+      - name: Check Terraform formatting
+        if: steps.changes.outputs.validate == 'true'
+        run: terraform fmt -check -diff -recursive infra/terraform
+
+      - name: Validate bootstrap and dev configurations
+        if: steps.changes.outputs.validate == 'true'
+        run: |
+          for root in infra/terraform/bootstrap/dev-deploy infra/terraform/environments/dev; do
+            terraform -chdir="$root" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="$root" validate
+          done
