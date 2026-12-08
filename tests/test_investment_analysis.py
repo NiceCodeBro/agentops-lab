@@ -1,6 +1,7 @@
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 from threading import Barrier, Event
 from unittest.mock import Mock
 
@@ -10,6 +11,7 @@ from pydantic import ValidationError
 
 from agentops_lab import analysis, server
 from agentops_lab.agents.judge import match_quote
+from agentops_lab.cli import agentcore_smoke
 from agentops_lab.cli import investment_analysis as cli
 from agentops_lab.models.workflow import (
     Arguments,
@@ -290,6 +292,7 @@ def test_invalid_ids_and_fabricated_quotes_are_rejected_before_semantic_review(s
 
 
 def test_judge_follow_up_searches_targeted_query_and_reassesses_only_affected_claims(scenario):
+    scenario.reasoner = Mock(wraps=scenario.reasoner)
     scenario.follow_ups = [FOLLOW_UP]
     report = scenario.run()
     assert report.status == "completed"
@@ -307,6 +310,13 @@ def test_judge_follow_up_searches_targeted_query_and_reassesses_only_affected_cl
     assert len(scenario.payloads["bull"]) == len(scenario.payloads["bear"]) == 1
     assert len(report.model_calls) == 10
     assert sum(event.event_type == "evidence_requested" for event in report.events) == 1
+    judge_prompts = [
+        messages[0].text
+        for schema, messages in (call.args for call in scenario.reasoner.call_args_list)
+        if schema is JudgeReview
+    ]
+    assert len(judge_prompts) == 2
+    assert all("at most 6 distinct supplied claim IDs" in prompt for prompt in judge_prompts)
 
 
 def test_follow_up_cap_leaves_unresolved_gaps_and_disallows_a_third_round(scenario):
@@ -455,6 +465,42 @@ def test_http_invocation_returns_report_and_traces(scenario, monkeypatch):
     assert second_report.run_id != report.run_id
     assert all(event.run_id == second_report.run_id for event in second_report.events)
     load.assert_called_once_with(WorkflowLimits())
+
+
+@pytest.mark.parametrize("first_result", ["completed", "failed", "unresolved_citation"])
+def test_agentcore_smoke_runs_both_scenarios_and_stops_sessions(
+    scenario, first_result, monkeypatch, tmp_path, capsys
+):
+    report = scenario.run()
+    focused = report.model_copy(update={"question": agentcore_smoke.SCENARIOS["export-controls"]})
+    if first_result == "failed":
+        report = report.model_copy(update={"status": "failed"})
+    elif first_result == "unresolved_citation":
+        report = report.model_copy(update={"sources": []})
+    bodies = [BytesIO(result.model_dump_json().encode()) for result in (report, focused)]
+    client = Mock()
+    client.invoke_agent_runtime.side_effect = [
+        {"statusCode": 200, "response": body} for body in bodies
+    ]
+    monkeypatch.setattr(agentcore_smoke.boto3, "client", lambda *args, **kwargs: client)
+    monkeypatch.setattr(
+        sys, "argv", ["agentcore_smoke", "--runtime-arn", "runtime", "--output-dir", str(tmp_path)]
+    )
+
+    assert agentcore_smoke.main() == int(first_result != "completed")
+    invocations = [call.kwargs for call in client.invoke_agent_runtime.call_args_list]
+    assert [json.loads(call["payload"]) for call in invocations] == [
+        {"ticker": "NVDA"},
+        {"ticker": "NVDA", "question": focused.question},
+    ]
+    session_ids = [call["runtimeSessionId"] for call in invocations]
+    assert len(set(session_ids)) == 2
+    assert [
+        call.kwargs["runtimeSessionId"] for call in client.stop_runtime_session.call_args_list
+    ] == (session_ids)
+    assert all(body.closed for body in bodies)
+    assert {path.name for path in tmp_path.iterdir()} == {"default.json", "export-controls.json"}
+    assert ("default:" in capsys.readouterr().err) == (first_result != "completed")
 
 
 def test_http_missing_source_bucket_prevents_startup(monkeypatch):

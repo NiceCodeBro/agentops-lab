@@ -46,15 +46,17 @@ The investment workflow asks for one JSON object per reasoning call. Pydantic va
 
 ### AgentCore smoke tests
 
-The deployed smoke tests ran the ARM64 image `git-1f53bd7-r1` in `eu-central-1`. The focused retest ran the updated CLI locally against the same AWS index and Nova Pro profile.
+The deployed smoke tests ran in `eu-central-1`. AgentCore version 1 used ARM64 image `git-1f53bd7-r1` and version 2 used `git-074b004`. The local retest used the same AWS index and Nova Pro profile.
 
 | Where | NVDA request | Report status | Time | Research rounds | SEC excerpts | Accepted claims |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
-| AgentCore | Default investment analysis | `completed` | 22.4 s | 2 | 8 | 14 |
-| AgentCore | Export-control risks | `failed` | 14.2 s | 1 | 3 | 0 |
+| AgentCore version 1 | Default investment analysis | `completed` | 22.4 s | 2 | 8 | 14 |
+| AgentCore version 1 | Export-control risks | `failed` | 14.2 s | 1 | 3 | 0 |
 | Local CLI with updated validator | Same export-control question | `completed` | 27.1 s | 2 | 5 | 14 |
+| AgentCore version 2 | Default investment analysis | `completed` | 27.8 s | 2 | 8 | 10 |
+| AgentCore version 2 | Same export-control question | `failed` | 14.9 s | 1 | 3 | 0 |
 
-Both deployed calls returned HTTP 200. In the focused call, Judge failed schema validation with `too_long`. The deployed image reported the error code. The focused retest completed, so the exact field that failed in the earlier run is still unknown. The successful deployed report's citation IDs matched its retrieved sources. Assessing whether each excerpt supports its claim requires reading the cited text. [Invoke the deployed runtime](aws-setup.md#invoke-the-deployed-runtime)
+All deployed calls returned HTTP 200. Both focused deployed runs failed Judge schema validation with `too_long`. Version 2 identified `follow_ups[0].affected_claim_ids` and `follow_ups[1].affected_claim_ids`, each limited to six IDs. The successful default reports' citation IDs matched their retrieved sources. Assessing whether each excerpt supports its claim requires reading the cited text. [Invoke the deployed runtime](aws-setup.md#invoke-the-deployed-runtime)
 
 ### Supervised investment run
 

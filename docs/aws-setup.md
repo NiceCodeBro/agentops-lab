@@ -93,37 +93,15 @@ Budget for ECR image storage and CloudWatch Logs alongside session compute, Bedr
 
 ### Invoke the deployed runtime
 
-From the repository root, use the same sandbox profile and Terraform state as the release. The runtime should be `READY`. This example runs one NVDA analysis, writes the JSON response to `nvda-agentcore-report.json`, and ends the session. The caller needs `bedrock-agentcore:InvokeAgentRuntime` and `bedrock-agentcore:StopRuntimeSession` for this example. [Boto3 invocation](https://docs.aws.amazon.com/boto3/latest/reference/services/bedrock-agentcore/client/invoke_agent_runtime.html) · [Stop a session](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-stop-session.html)
+From the repository root, use the same sandbox profile and Terraform state as the release. Once the runtime is `READY`, run the two NVDA smoke requests. The caller needs `bedrock-agentcore:InvokeAgentRuntime` and `bedrock-agentcore:StopRuntimeSession`. The command starts a separate session for each request and stops it after reading the response. [Boto3 invocation](https://docs.aws.amazon.com/boto3/latest/reference/services/bedrock-agentcore/client/invoke_agent_runtime.html) · [Stop a session](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-stop-session.html)
 
 ```sh
 export AWS_PROFILE=your-sandbox-sso-profile
 export AGENT_RUNTIME_ARN="$(terraform -chdir=infra/terraform/environments/dev output -raw agent_runtime_arn)"
-uv run --locked python - > nvda-agentcore-report.json <<'PY'
-import os
-from contextlib import closing
-from uuid import uuid4
-
-import boto3
-from botocore.config import Config
-
-client = boto3.client(
-    "bedrock-agentcore",
-    region_name="eu-central-1",
-    config=Config(read_timeout=180),
-)
-session = {
-    "agentRuntimeArn": os.environ["AGENT_RUNTIME_ARN"],
-    "runtimeSessionId": str(uuid4()),
-}
-response = client.invoke_agent_runtime(
-    **session, contentType="application/json", payload=b'{"ticker":"NVDA"}'
-)
-try:
-    with closing(response["response"]) as body:
-        print(body.read().decode("utf-8"))
-finally:
-    client.stop_runtime_session(**session)
-PY
+uv run --locked python -m agentops_lab.cli.agentcore_smoke \
+  --runtime-arn "$AGENT_RUNTIME_ARN" --output-dir /tmp/agentops-smoke
 ```
 
-Check `status` in the report to see whether the analysis completed. A generated report can have HTTP 200 and `status: failed`. Inspect its `errors`, `events`, and `model_calls` to see which stage stopped. The health endpoint only reports container readiness and activity. [Observed smoke tests](research.md#agentcore-smoke-tests)
+The smoke test checks the default analysis and the export-control question. It prints each report status, duration, and call count. It exits with code 1 if either report fails, returns insufficient evidence, or contains an unresolved citation among accepted claims. Each valid report is saved as JSON when `--output-dir` is set. Both requests incur AWS usage. [Observed smoke tests](research.md#agentcore-smoke-tests)
+
+A generated report can have HTTP 200 and `status: failed`. Inspect its `errors`, `events`, and `model_calls` to see which stage stopped. The citation check verifies that IDs in accepted claims and quotes resolve to sources in the report. Assessing factual support requires reading the cited excerpts.
