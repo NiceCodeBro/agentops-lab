@@ -29,7 +29,8 @@ Agent progress streams to stderr. The JSON report records the filing citations, 
 The HTTP adapter runs the same investment workflow through the [AgentCore Runtime HTTP contract](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-http-protocol-contract.html). With the same `.env` and AWS access as the CLI, start the server on localhost:
 
 ```sh
-uv run --locked --env-file .env uvicorn agentops_lab.server:app --host 127.0.0.1 --port 8080
+BEDROCK_MODEL_ID=eu.amazon.nova-pro-v1:0 uv run --locked --env-file .env \
+  uvicorn agentops_lab.server:app --host 127.0.0.1 --port 8080
 ```
 
 ```sh
@@ -49,22 +50,25 @@ Build the ARM64 image with `docker build --platform linux/arm64 -t agentops-lab:
 
 ```mermaid
 flowchart LR
+    CLI["Local CLI"] --> Planner
+    HTTP["FastAPI on AgentCore"] --> Planner
     Planner --> Research
     Research --> Bull
     Research --> Bear
     Bull --> Judge
     Bear --> Judge
-    Judge --> Report
-    Judge -. "At most one follow-up" .-> Research
+    Judge --> Report["Cited JSON report"]
+    Judge -. "Evidence gap" .-> FollowUp["Follow-up research"]
+    FollowUp -. "New evidence" .-> Judge
 ```
 
 Planner turns research questions into S3 Vectors queries. Research retrieves filing excerpts and preserves their SEC provenance. Bull and Bear run in parallel on the same evidence. Judge checks whether that evidence supports each argument and can request one targeted follow-up.
 
-LangGraph coordinates the workflow, Amazon Bedrock runs Nova Pro and Titan embeddings, and Pydantic validates the report and execution events. Terraform manages the AWS sandbox. The CLI and the local AgentCore-compatible HTTP adapter call the same workflow.
+LangGraph coordinates the workflow. LangChain calls Nova Pro through Bedrock Converse, and Pydantic validates agent replies and reports. Titan Text Embeddings V2 encodes the queries, S3 Vectors finds matching chunks, and S3 holds the original extracted text. The CLI and the FastAPI adapter run the same graph.
 
 ## Supervised pilot
 
-The NVIDIA FY2026 Form 10-K yielded **96 indexed excerpts**. A supervised run used **eight excerpts in two research rounds** and completed in **34.7 seconds**. Estimated Bedrock inference cost was **$0.049**. The citation audit found material details the report missed. [Pilot results and limitations](docs/research.md#supervised-investment-run)
+The pilot covers NVIDIA's FY2026 Form 10-K, with **96 indexed excerpts**. In the deployed AgentCore smoke test in `eu-central-1`, the default NVDA analysis completed in **22.4 seconds** using eight excerpts across two research rounds. [AgentCore smoke tests](docs/research.md#agentcore-smoke-tests) · [Invoke the deployed runtime](docs/aws-setup.md#invoke-the-deployed-runtime)
 
 ## Documentation
 

@@ -1,6 +1,6 @@
 # AWS sandbox setup
 
-Use this guide to configure Bedrock, ingest the NVIDIA filing, or manage the Terraform sandbox. [Back to the project overview](../README.md)
+Use this guide to configure Bedrock, ingest the NVIDIA filing, or release and invoke the AgentCore Runtime. [Back to the project overview](../README.md)
 
 ## Bedrock connectivity
 
@@ -71,6 +71,18 @@ Apply only after explicit deployment approval, using `terraform apply sec-dev.tf
 
 ### AgentCore dev release
 
+```mermaid
+flowchart LR
+    Bootstrap["Terraform bootstrap"] --> ECR["Private ECR repository"]
+    Bootstrap --> Role["Runtime IAM role and policy"]
+    Build["Build and test ARM64 image"] --> Push["Push immutable image tag"]
+    ECR --> Push
+    Push --> Release["Set runtime_image_tag and apply reviewed plan"]
+    Role --> Release
+    Release --> Runtime["AgentCore Runtime"]
+    Runtime --> Check["Invoke and check report status"]
+```
+
 1. **Bootstrap.** Leave `runtime_image_tag` unset for the first plan. With the SEC resources already in state, expect three additions: the private ECR repository `agentops-lab-dev`, the IAM role `agentops-lab-dev-runtime`, and its inline policy. Check those names and the runtime name `agentops_lab_dev` for existing ownership before first apply. The plan reads the selected Bedrock inference profile to restrict inference to its destination models. Review the saved plan and obtain approval before applying.
 2. **Publish the tested release.** After bootstrap, read `terraform output -raw agent_repository_url`. From the repository root, build and test the ARM64 image and push it to that URL with an immutable release tag, such as `git-<commit>`. Use the release operator's ECR push permissions. The runtime role only pulls images.
 3. **Enable the runtime.** Persist the published tag in the ignored dev `terraform.tfvars` as `runtime_image_tag`. Verify it with `aws ecr describe-images --repository-name agentops-lab-dev --image-ids imageTag=<tag> --region eu-central-1`. Generate a fresh plan. With bootstrap applied, expect one runtime addition and no storage changes. Apply after approval, then read `terraform output -raw agent_runtime_arn`. For later releases, change the tag and review the plan. Removing the tag after deployment would request deletion and is guarded by `prevent_destroy`.
@@ -78,3 +90,40 @@ Apply only after explicit deployment approval, using `terraform apply sec-dev.tf
 The runtime uses HTTP with IAM authentication. The deployer needs permission to pass the execution role. The caller needs `bedrock-agentcore:InvokeAgentRuntime` on the deployed runtime endpoint. The execution role reads NVDA source objects and searches the existing index, invokes Titan and the selected Bedrock profile, and writes runtime logs. Use the existing sandbox profile for operator commands and the execution role inside the container.
 
 Budget for ECR image storage and CloudWatch Logs alongside session compute, Bedrock tokens and SEC retrieval. [AgentCore pricing](https://aws.amazon.com/bedrock/agentcore/pricing/) · [ECR pricing](https://aws.amazon.com/ecr/pricing/) · [Runtime permissions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-permissions.html)
+
+### Invoke the deployed runtime
+
+From the repository root, use the same sandbox profile and Terraform state as the release. The runtime should be `READY`. This example runs one NVDA analysis, writes the JSON response to `nvda-agentcore-report.json`, and ends the session. The caller needs `bedrock-agentcore:InvokeAgentRuntime` and `bedrock-agentcore:StopRuntimeSession` for this example. [Boto3 invocation](https://docs.aws.amazon.com/boto3/latest/reference/services/bedrock-agentcore/client/invoke_agent_runtime.html) · [Stop a session](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-stop-session.html)
+
+```sh
+export AWS_PROFILE=your-sandbox-sso-profile
+export AGENT_RUNTIME_ARN="$(terraform -chdir=infra/terraform/environments/dev output -raw agent_runtime_arn)"
+uv run --locked python - > nvda-agentcore-report.json <<'PY'
+import os
+from contextlib import closing
+from uuid import uuid4
+
+import boto3
+from botocore.config import Config
+
+client = boto3.client(
+    "bedrock-agentcore",
+    region_name="eu-central-1",
+    config=Config(read_timeout=180),
+)
+session = {
+    "agentRuntimeArn": os.environ["AGENT_RUNTIME_ARN"],
+    "runtimeSessionId": str(uuid4()),
+}
+response = client.invoke_agent_runtime(
+    **session, contentType="application/json", payload=b'{"ticker":"NVDA"}'
+)
+try:
+    with closing(response["response"]) as body:
+        print(body.read().decode("utf-8"))
+finally:
+    client.stop_runtime_session(**session)
+PY
+```
+
+Check `status` in the report to see whether the analysis completed. A generated report can have HTTP 200 and `status: failed`. Inspect its `errors`, `events`, and `model_calls` to see which stage stopped. The health endpoint only reports container readiness and activity. [Observed smoke tests](research.md#agentcore-smoke-tests)

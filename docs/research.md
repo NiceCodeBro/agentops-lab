@@ -40,7 +40,21 @@ flowchart TD
 
 Defaults allow up to 13 model invocations in total, including Titan embeddings, two research rounds, six retrieval queries, eight distinct excerpts admitted to evidence, three candidate hits per query, and 1,600 output tokens per reasoning call. Use `agentops-analyze --help` to adjust these budgets. The report includes the actual queries, source references, call counts, available token counts, and observed latencies. The Judge is a fallible model reviewer. Quote checks establish that a passage exists. Semantic support and filing coverage still require human review.
 
-`build_investment_graph()` accepts a reasoning callable and a filing store. Its typed state combines parallel agent outputs with reducers for append-only events, call metrics, and errors. Hosting adapters can invoke the graph or read public events through LangGraph's `custom` stream. The structured report and events contain public summaries, source IDs, and review decisions. The core workflow is independent of the future AgentCore Runtime and EKS entry points. [LangGraph streaming](https://docs.langchain.com/oss/python/langgraph/streaming)
+`build_investment_graph()` accepts a reasoning callable and a filing store. Its typed state combines parallel agent outputs with reducers for append-only events, call metrics, and errors. The CLI reads progress from LangGraph's `custom` stream. The FastAPI adapter on AgentCore invokes the same graph and returns the finished report, including its events. The graph can be reused by other hosting adapters. [LangGraph streaming](https://docs.langchain.com/oss/python/langgraph/streaming)
+
+The investment workflow asks for one JSON object per reasoning call. Pydantic validates it against the agent's schema. Since commit `54159fe`, validation failures can include the field path, error type, and schema limit in the report's `errors` and `agent_failed` events. For example, `follow_ups[0].affected_claim_ids: too_long (max_length=6)` identifies a list that exceeded its limit. The diagnostic omits raw model output. A response that reaches the output token limit is reported separately. [Validator](../src/agentops_lab/bedrock.py) · [Workflow diagnostics](../src/agentops_lab/workflows/activity.py)
+
+### AgentCore smoke tests
+
+The deployed smoke tests ran the ARM64 image `git-1f53bd7-r1` in `eu-central-1`. The focused retest ran the updated CLI locally against the same AWS index and Nova Pro profile.
+
+| Where | NVDA request | Report status | Time | Research rounds | SEC excerpts | Accepted claims |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| AgentCore | Default investment analysis | `completed` | 22.4 s | 2 | 8 | 14 |
+| AgentCore | Export-control risks | `failed` | 14.2 s | 1 | 3 | 0 |
+| Local CLI with updated validator | Same export-control question | `completed` | 27.1 s | 2 | 5 | 14 |
+
+Both deployed calls returned HTTP 200. In the focused call, Judge failed schema validation with `too_long`. The deployed image reported the error code. The focused retest completed, so the exact field that failed in the earlier run is still unknown. The successful deployed report's citation IDs matched its retrieved sources. Assessing whether each excerpt supports its claim requires reading the cited text. [Invoke the deployed runtime](aws-setup.md#invoke-the-deployed-runtime)
 
 ### Supervised investment run
 
@@ -79,6 +93,21 @@ In a three-case comparison using the same synthetic inputs and prompt, Nova Micr
 ## Standalone SEC retrieval
 
 Ingestion extracts narrative from Business, Risk Factors, and MD&A. It strips HTML layout, hidden XBRL, and tables. The source bucket holds complete extracted chunks and their provenance. The index holds embeddings, stable keys, and small filterable metadata fields. Reingesting an identical corpus upserts the same keys. A changed corpus at the same accession is rejected so it cannot mix with previously indexed chunks.
+
+Both the standalone SEC command and the investment graph use the same filing store. The diagram shows how document ingestion and query-time retrieval use the two S3 stores.
+
+```mermaid
+flowchart LR
+    Filing["SEC 10-K"] --> Chunks["Extracted chunks"]
+    Chunks --> Source["S3: text and provenance"]
+    Chunks --> EmbedChunks["Titan V2: embed chunks"]
+    EmbedChunks --> Vectors["S3 Vectors: embeddings and chunk IDs"]
+    Query["Research query"] --> EmbedQuery["Titan V2: embed query"]
+    EmbedQuery -->|"Search filtered by ticker"| Vectors
+    Vectors -->|"Matching IDs and source keys"| Read["Load matching chunks"]
+    Source --> Read
+    Read --> Evidence["Evidence for the reasoning model"]
+```
 
 The research command makes four fixed semantic queries filtered to NVDA, covering business growth, supply, customer concentration, and export risks. It checks the section and topic of the nearest hits and interleaves their per-query ranks. It passes at most six distinct chunks to LangGraph. Within one research request, it validates the index once and reads each source JSON object at most once. Lower cosine distance means a closer vector match. `SEC_MAX_DISTANCE` optionally adds a maximum distance, and rank and topical checks apply when it is unset. If retrieval supplies no usable evidence, the graph returns an insufficient-evidence brief. [S3 Vectors query ranking](https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_QueryVectors.html)
 
