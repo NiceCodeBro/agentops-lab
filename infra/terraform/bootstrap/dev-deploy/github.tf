@@ -43,13 +43,13 @@ locals {
     },
     {
       Effect   = "Allow"
-      Action   = ["iam:GetRole", "iam:ListRoleTags", "iam:GetRolePolicy"]
+      Action   = ["iam:GetRole", "iam:ListRoleTags", "iam:GetRolePolicy", "iam:ListRolePolicies", "iam:ListAttachedRolePolicies"]
       Resource = [local.runtime_role, "arn:aws:iam::${var.aws_account_id}:role/agentops-lab-dev-ecr-publish"]
     },
     {
       Effect = "Allow"
       Action = [
-        "s3:ListBucket", "s3:GetBucket*", "s3:GetEncryptionConfiguration",
+        "s3:ListBucket", "s3:ListTagsForResource", "s3:GetBucket*", "s3:GetEncryptionConfiguration",
         "s3:GetLifecycleConfiguration", "s3:GetReplicationConfiguration", "s3:GetAccelerateConfiguration"
       ]
       Resource = "arn:aws:s3:::${var.source_bucket_name}"
