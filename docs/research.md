@@ -124,3 +124,100 @@ The original three-query smoke test matched two topics at the `0.70` cutoff. The
 A subsequent live retrieval check confirmed six distinct excerpts from four vector queries, with one index validation and one S3 source read.
 
 The supervised brief cited four chunks and reported customer concentration, supply constraints, and export controls separately. Review found that a networking-sales opportunity inferred upside from a passage about downside risk. A missing-information entry about the H20 charge also needed to specify the detail that was absent. These gaps matter when later agents consume the brief. Preserve the cited evidence and keep human review in the loop.
+
+## NVIDIA 10-K benchmark
+
+The [24-question rubric](../examples/evaluation.nvda-fy2026.json) covers direct disclosures,
+financial figures, multiple evidence sources, risks, false premises, and unanswerable questions.
+It pins the FY2026 filing and its existing 96-chunk narrative extraction by SHA-256. The
+downloaded SEC HTML and the HTML used for the AWS index have different byte hashes. The
+96 normalized chunks, including their text, IDs, and provenance, are identical. The rubric
+records both HTML hashes and the common chunk hash. Answerable cases use evidence available
+in the index. Absence annotations document which parts of the full filing, including its
+tables and notes, were checked. The original `agentops-evaluate` command still runs the
+separate synthetic research cases.
+
+### Offline validation
+
+```sh
+uv run --locked agentops-benchmark
+uv run --locked agentops-benchmark --case annual-revenue --workflow single-rag
+uv run --locked agentops-benchmark --filing-html /path/to/nvda-20260125.htm
+uv run --locked pytest -q
+```
+
+The first three commands do not initialize AWS clients. The third verifies the saved SEC HTML,
+rebuilds the existing chunks in memory and checks the hash and every annotated quote. It does not
+ingest or upload anything. With no selections, the CLI lists the full matrix of 72 runs. Repeat
+`--case` or `--workflow` to narrow it down.
+
+### Live benchmark
+
+Run only with authorization for paid AWS calls. Use the existing SEC index and retrieval
+permissions. The CLI checks the corpus and index before inference and filters every search by the
+pinned filing accession. Choose a fresh output directory for each run.
+
+```sh
+uv run --locked --env-file .env agentops-benchmark --live \
+  --case annual-revenue --case customer-legal-name \
+  --workflow single-rag --workflow multi-one-round --workflow multi-feedback \
+  --output-dir .cache/benchmark/run-01
+```
+
+All modes use the configured `BEDROCK_MODEL_ID` or the investment default Nova Pro profile,
+with temperature zero, the same Titan embedding configuration, and 1,600 output tokens per
+reasoning call. `single-rag` embeds the question, selects up to three hits, and calls the existing
+Research prompt once when evidence is available. Both multi-agent modes use the existing graph
+and its Judge. `multi-feedback` permits one additional research round when Judge identifies an
+actionable gap and has budget. It can reserve initial passage slots for that round. Treat the
+results as a comparison of complete configurations, including differences in retrieval budgets.
+The benchmark uses local entry points and does not call the deployed runtime.
+
+`benchmark.json` includes per-case outputs, retrieval traces, scoring inputs, observed usage and
+failures. `benchmark.md` summarizes the comparison and shows planned and measured denominators.
+An atomic `benchmark.checkpoint.json` records completed cases and grading calls. A run continues
+after case-level errors and returns a nonzero exit code for technical or grading failures. A valid
+research abstention is eligible for quality scoring. Missing or partial token metadata is identified
+by its observed-call coverage, and tokens from reasoning, embeddings, and grading are separate.
+
+### Scoring and manual audit
+
+- Retrieval recall counts required evidence groups found. Equivalent passages within a group are
+  alternatives. Candidate and selected recall use separate denominators per case. Unanswerable
+  questions have no recall target, and the aggregate excludes incomplete retrieval traces.
+- Citation validity checks the final claims' distinct source references and verbatim quotes against
+  passages returned to that run. It does not establish whether the passage entails the claim.
+- Closed-answer checks use rubric patterns for fields such as value, unit, direction and year. The
+  checks are diagnostics. A narrow full-claim match can score a closed answer directly. Semantic
+  accuracy, coverage of the required points, claim groundedness and abstention require an
+  independent verdict when the code cannot establish them. A missing verdict is shown as `N/A`.
+- Accuracy checks factual correctness and the required behavior. Completeness scores required
+  points independently. Groundedness assesses each claim only against its own cited passages.
+  Abstention scoring distinguishes withholding from omission. A response with no claims after
+  retrieval is eligible for implicit abstention on a question with no answer in the filing.
+
+Add `--grader-model <bedrock-model-id>` to an authorized `--live` command to request independent
+LLM scoring. The grader gets the question, rubric, final claims and relevant passages. Workflow
+names, Judge verdicts and Judge rationales are withheld. The grader makes up to one additional paid
+call per completed or insufficient-evidence result and is tracked separately.
+
+Give the reviewer only `review.json`. It samples one case per available question type with a
+fixed seed and includes that case's successful variants. Each item has an opaque ID. Fill the
+matching entries in `reviews` using `review_schema`; items left `null` remain pending. Save it as
+`reviewed.json` and render the audit offline. Pass the exact `--dataset` used for the run if it
+was overridden. The checkpoint can be used in place of the final JSON after an interruption.
+
+```sh
+uv run --locked agentops-benchmark \
+  --report .cache/benchmark/run-01/benchmark.json \
+  --human-review .cache/benchmark/run-01/reviewed.json \
+  --output-dir .cache/benchmark/run-01-reviewed
+```
+
+The audit shows LLM–human agreement on accuracy, behavior, completeness and grounding, along
+with disagreements. Human labels remain available separately and fill in scores where an LLM
+verdict is unavailable. Missing pairs and unsuccessful or unreviewed cases remain visible when
+comparing variants.
+
+For the December 8 live run, see the [P1.1 benchmark review](p1.1-benchmark-review.md) for
+failure categories, the matched comparison, and the blinded human review procedure.

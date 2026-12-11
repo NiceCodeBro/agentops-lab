@@ -14,8 +14,10 @@ from pydantic import BaseModel, ValidationError
 from agentops_lab.models.workflow import Reasoner, ReasoningReply
 
 
-def load_bedrock_model(*, max_tokens: int, default_model_id: str = "") -> ChatBedrockConverse:
-    model_id = os.getenv("BEDROCK_MODEL_ID", "").strip() or default_model_id
+def load_bedrock_model(
+    *, max_tokens: int, default_model_id: str = "", model_id: str | None = None
+) -> ChatBedrockConverse:
+    model_id = model_id or os.getenv("BEDROCK_MODEL_ID", "").strip() or default_model_id
     if not model_id:
         raise ValueError("Set BEDROCK_MODEL_ID.")
 

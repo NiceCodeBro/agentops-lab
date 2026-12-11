@@ -25,6 +25,7 @@ agentops-bedrock-smoke = "agentops_lab.cli.bedrock_smoke:main"
 agentops-research = "agentops_lab.cli.research:main"
 agentops-analyze = "agentops_lab.cli.investment_analysis:main"
 agentops-evaluate = "agentops_lab.cli.evaluate:main"
+agentops-benchmark = "agentops_lab.cli.benchmark:main"
 agentops-ingest-sec = "agentops_lab.cli.sec:ingest"
 agentops-sec-smoke = "agentops_lab.cli.sec:smoke"
 
