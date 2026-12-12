@@ -7,7 +7,6 @@ from langchain_core.messages import BaseMessage
 from agentops_lab.agents._messages import EVIDENCE_RULES, agent_messages
 from agentops_lab.models.research import DocumentExcerpt
 from agentops_lab.models.workflow import (
-    MAX_AFFECTED_CLAIMS,
     CandidateClaim,
     ClaimDecision,
     ClaimReview,
@@ -40,12 +39,11 @@ does not establish incremental upside. Give a concise public rationale per decis
 Identify at most two material evidence gaps even when no follow-up budget remains. Give a
 focused query only when the indexed 10-K could plausibly resolve the gap; otherwise use null.
 Before naming a gap, look for the answer in all supplied excerpts, even if no claim quoted it.
-For each follow-up, include at most {MAX_AFFECTED_CLAIMS} distinct supplied claim IDs in
-affected_claim_ids. If more claims relate to the gap, choose the IDs whose decisions are most
-likely to change with new evidence. Use an empty list for a missing topic with no existing
-claim. Use a new query and describe the question, its materiality, and the evidence needed.
-Before returning, count affected_claim_ids separately for every follow-up. If prior gaps are
-provided, review each named gap. Mark it resolved only with a verbatim quote from a new source
+For each follow-up, include at most {len(claims)} distinct supplied claim IDs in
+affected_claim_ids. List every claim whose decision the new evidence could change, once per
+follow-up. Copy IDs only from this round's claims. Use an empty list when no supplied claim
+is affected. Use a new query and describe the question, its materiality, and the evidence needed.
+Review each prior gap. Mark it resolved only with a verbatim quote from a new source
 that actually answers the question. Use the new sources to reconsider affected claims, but
 mark a claim supported only when its own citations support it. Return an empty resolutions
 list on the first pass. Use resolutions to update prior gaps without listing them again.

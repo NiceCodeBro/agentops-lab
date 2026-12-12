@@ -7,13 +7,16 @@ from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage
 from pydantic import ValidationError
 
 from agentops_lab import analysis, server
 from agentops_lab.agents.judge import match_quote
+from agentops_lab.bedrock import build_agent_reasoner
 from agentops_lab.cli import agentcore_smoke
 from agentops_lab.cli import investment_analysis as cli
 from agentops_lab.models.workflow import (
+    MAX_AFFECTED_CLAIMS,
     Arguments,
     EvidenceQuote,
     ExecutionEvent,
@@ -316,7 +319,124 @@ def test_judge_follow_up_searches_targeted_query_and_reassesses_only_affected_cl
         if schema is JudgeReview
     ]
     assert len(judge_prompts) == 2
-    assert all("at most 6 distinct supplied claim IDs" in prompt for prompt in judge_prompts)
+    for prompt, payload in zip(judge_prompts, scenario.payloads["JudgeReview"], strict=True):
+        assert f"at most {len(payload['claims'])} distinct supplied claim IDs" in prompt
+
+
+@pytest.mark.parametrize("count", [0, 6, 7, 12])
+def test_judge_reassesses_every_affected_claim_and_keeps_other_decisions(scenario, count):
+    original = scenario.reasoner
+    model = Mock()
+    parse_reply = build_agent_reasoner(model)
+
+    def reasoner(schema, messages):
+        reply = original(schema, messages)
+        # Reuse valid citations to exercise the full capacity of both rounds.
+        if schema is ResearchFindings:
+            reply.output["findings"] = (reply.output["findings"] or reply.output["risks"]) * 3
+            reply.output["risks"] *= 3
+        if schema is Arguments and len(reply.output["arguments"]) == 1:
+            reply.output["arguments"] *= 3
+        if schema is not JudgeReview:
+            return reply
+        reviews = reply.output["reviews"]
+        if len(scenario.payloads["JudgeReview"]) == 1:
+            affected = [item["claim_id"] for item in reviews[:count]]
+            reply.output["follow_ups"] = [{**FOLLOW_UP, "affected_claim_ids": affected}]
+        else:
+            for item in reviews:
+                item["reason"] = "Reassessed with new evidence."
+            reply.output["follow_ups"] = [
+                {
+                    **FOLLOW_UP,
+                    "question": "What evidence is still missing?",
+                    "affected_claim_ids": [item["claim_id"] for item in reviews],
+                }
+            ]
+        model.invoke.return_value = AIMessage(content=json.dumps(reply.output))
+        return parse_reply(schema, messages)
+
+    scenario.reasoner = reasoner
+    decisions = []
+    for part in scenario.graph().stream({"request": REQUEST}, stream_mode="updates", version="v2"):
+        update = part["data"]
+        if "judge" in update:
+            decisions.append(update["judge"]["decisions"])
+        if "report" in update:
+            report = update["report"]["final_report"]
+    assert report.status == "completed"
+    first, second = scenario.payloads["JudgeReview"]
+    before, after = decisions
+    initial_ids = [item["claim_id"] for item in first["claims"]]
+    assert len(set(initial_ids)) == 12
+    affected = initial_ids[:count]
+    new_ids = [
+        f"research-2-{category}-{i}" for category in ("finding", "risk") for i in range(1, 4)
+    ]
+    assert report.evidence_gaps[0].affected_claim_ids == affected
+    assert sorted(item["claim_id"] for item in second["claims"]) == sorted(affected + new_ids)
+    assert sorted(report.evidence_gaps[1].affected_claim_ids) == sorted(affected + new_ids)
+    for key in affected + new_ids:
+        assert after[key].reason == "Reassessed with new evidence."
+    for key in initial_ids[count:]:
+        assert after[key] == before[key]
+
+
+@pytest.mark.parametrize(
+    ("round_number", "ids", "rule"),
+    [
+        (1, ["bear-1-argument-1"] * 2, "duplicate_claim_id"),
+        (1, ["private unknown ID"], "not supplied"),
+        (1, ["bull-1-argument-1"], "not supplied"),
+        (2, ["research-1-risk-1"], "not supplied"),
+        (2, ["bear-1-argument-1"] * 2, "duplicate_claim_id"),
+        (2, [f"private ID {i}" for i in range(MAX_AFFECTED_CLAIMS + 1)], "too_long"),
+    ],
+)
+def test_invalid_follow_up_fails_with_round_and_rule(scenario, round_number, ids, rule):
+    invalid = {**FOLLOW_UP, "affected_claim_ids": ids}
+    if round_number == 1:
+        scenario.bad_citation = "quote"
+        scenario.follow_ups = [invalid]
+    else:
+        scenario.follow_ups = [FOLLOW_UP]
+        # A repeated gap and exhausted follow-up budget must still validate its IDs.
+        scenario.second_follow_ups = [invalid]
+    report = scenario.run()
+    assert report.status == "failed"
+    assert report.research_rounds == round_number
+    (issue,) = report.errors
+    assert issue.agent == "judge"
+    assert f"research round {round_number}" in issue.message
+    assert "follow_ups[0].affected_claim_ids" in issue.message
+    assert rule in issue.message
+    assert "private" not in report.model_dump_json()
+    assert any(
+        event.agent == issue.agent and event.summary == issue.message
+        for event in report.events
+        if event.event_type == "agent_failed"
+    )
+    assert len(report.evidence_gaps) == round_number - 1
+
+
+def test_invalid_second_gap_blocks_the_entire_follow_up_batch(scenario):
+    scenario.follow_ups = [
+        FOLLOW_UP,
+        {**FOLLOW_UP, "question": "Which markets?", "affected_claim_ids": ["unknown"]},
+    ]
+    report = scenario.run()
+    assert report.status == "failed"
+    assert "follow_ups[1].affected_claim_ids" in report.errors[0].message
+    assert not report.evidence_gaps
+    assert not any(event.event_type == "evidence_requested" for event in report.events)
+    assert scenario.store.search_filings_batch.call_count == 1
+
+
+def test_historical_report_preserves_repeated_claim_ids(scenario):
+    scenario.follow_ups = [FOLLOW_UP]
+    saved = scenario.run().model_dump(mode="json")
+    saved["evidence_gaps"][0]["affected_claim_ids"] *= 2
+    assert InvestmentReport.model_validate(saved).model_dump(mode="json") == saved
 
 
 def test_follow_up_cap_leaves_unresolved_gaps_and_disallows_a_third_round(scenario):

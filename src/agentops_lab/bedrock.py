@@ -88,7 +88,7 @@ def build_agent_reasoner(model: ChatBedrockConverse) -> Reasoner:
             try:
                 output = schema.model_validate_json(text)
             except ValidationError as error:
-                validation_issues = _validation_issues(schema, error)
+                validation_issues = describe_validation_issues(schema, error)
         return ReasoningReply(
             output=output,
             input_tokens=usage.get("input_tokens"),
@@ -100,7 +100,7 @@ def build_agent_reasoner(model: ChatBedrockConverse) -> Reasoner:
     return invoke
 
 
-def _validation_issues(schema: type[BaseModel], error: ValidationError) -> tuple[str, ...]:
+def describe_validation_issues(schema: type[BaseModel], error: ValidationError) -> tuple[str, ...]:
     """Report only declared field names, list positions and schema limits."""
     definition = schema.model_json_schema()
     models = [definition, *definition.get("$defs", {}).values()]

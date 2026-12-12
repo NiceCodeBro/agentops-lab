@@ -83,19 +83,23 @@ def test_investment_reasoner_preserves_usage_without_exposing_raw_reply(
 def test_judge_validation_identifies_nested_limit_without_exposing_model_text():
     from pydantic import ValidationError
 
-    from agentops_lab.bedrock import _validation_issues
-    from agentops_lab.models.workflow import JudgeReview
+    from agentops_lab.bedrock import describe_validation_issues
+    from agentops_lab.models.workflow import MAX_AFFECTED_CLAIMS, JudgeReview
 
     follow_up = {
         "question": "Example?",
         "reason": "Example",
         "evidence_needed": "Example",
         "query": None,
-        "affected_claim_ids": ["private claim"] * 7,
+        "affected_claim_ids": [f"private claim {i}" for i in range(MAX_AFFECTED_CLAIMS)],
     }
+    assert MAX_AFFECTED_CLAIMS == 18
+    review = JudgeReview.model_validate({"reviews": [], "follow_ups": [follow_up]})
+    assert review.follow_ups[0].affected_claim_ids == follow_up["affected_claim_ids"]
+    follow_up["affected_claim_ids"].append("one too many")
     with pytest.raises(ValidationError) as caught:
         JudgeReview.model_validate({"reviews": [], "follow_ups": [follow_up], "private key": 1})
-    assert _validation_issues(JudgeReview, caught.value) == (
+    assert describe_validation_issues(JudgeReview, caught.value) == (
         "extra_forbidden",
-        "follow_ups[0].affected_claim_ids: too_long (max_length=6)",
+        f"follow_ups[0].affected_claim_ids: too_long (max_length={MAX_AFFECTED_CLAIMS})",
     )
