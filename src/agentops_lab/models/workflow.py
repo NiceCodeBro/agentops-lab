@@ -7,7 +7,8 @@ from operator import add
 from typing import Annotated, Literal, TypedDict
 
 from langchain_core.messages import BaseMessage
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic_core import PydanticCustomError
 
 from agentops_lab.models.research import DocumentExcerpt, NonEmptyText, SourceReference
 
@@ -59,9 +60,20 @@ class InvestmentRequest(WorkflowModel):
     )
 
 
+MAX_RESEARCH_ROUNDS = 2
+MAX_FINDINGS_PER_ROUND = 3
+MAX_RISKS_PER_ROUND = 3
+MAX_ARGUMENTS_PER_SIDE = 3
+# Research contributes each round. Bull and Bear contribute once each.
+MAX_AFFECTED_CLAIMS = (
+    MAX_RESEARCH_ROUNDS * (MAX_FINDINGS_PER_ROUND + MAX_RISKS_PER_ROUND)
+    + 2 * MAX_ARGUMENTS_PER_SIDE
+)
+
+
 class WorkflowLimits(WorkflowModel):
     max_model_calls: int = Field(default=13, ge=6)
-    max_research_rounds: int = Field(default=2, ge=1, le=2)
+    max_research_rounds: int = Field(default=MAX_RESEARCH_ROUNDS, ge=1, le=MAX_RESEARCH_ROUNDS)
     max_queries: int = Field(default=6, ge=1, le=10)
     max_chunks: int = Field(default=8, ge=1, le=16)
     top_k: int = Field(default=3, ge=1, le=10)
@@ -92,12 +104,12 @@ class Claim(WorkflowModel):
 
 
 class ResearchFindings(WorkflowModel):
-    findings: list[Claim] = Field(max_length=3)
-    risks: list[Claim] = Field(max_length=3)
+    findings: list[Claim] = Field(max_length=MAX_FINDINGS_PER_ROUND)
+    risks: list[Claim] = Field(max_length=MAX_RISKS_PER_ROUND)
 
 
 class Arguments(WorkflowModel):
-    arguments: list[Claim] = Field(max_length=3)
+    arguments: list[Claim] = Field(max_length=MAX_ARGUMENTS_PER_SIDE)
 
 
 class CandidateClaim(Claim):
@@ -120,15 +132,22 @@ class ClaimDecision(WorkflowModel):
     reason: ShortText
 
 
-MAX_AFFECTED_CLAIMS = 6
-
-
-class FollowUpQuestion(WorkflowModel):
+class _GapFields(WorkflowModel):
     question: ShortText
     reason: ShortText
     evidence_needed: ShortText
     query: ShortText | None
     affected_claim_ids: list[NonEmptyText] = Field(max_length=MAX_AFFECTED_CLAIMS)
+
+
+class FollowUpQuestion(_GapFields):
+    # Validate new Judge replies while keeping historical EvidenceGap reports readable.
+    @field_validator("affected_claim_ids")
+    @classmethod
+    def unique_claim_ids(cls, ids: list[str]) -> list[str]:
+        if len(set(ids)) != len(ids):
+            raise PydanticCustomError("duplicate_claim_id", "Each claim ID must be unique.")
+        return ids
 
 
 class GapResolution(WorkflowModel):
@@ -144,7 +163,7 @@ class JudgeReview(WorkflowModel):
     resolutions: list[GapResolution] = Field(default_factory=list, max_length=2)
 
 
-class EvidenceGap(FollowUpQuestion):
+class EvidenceGap(_GapFields):
     gap_id: NonEmptyText
     status: Literal["pending", "resolved", "unresolved"]
     note: ShortText

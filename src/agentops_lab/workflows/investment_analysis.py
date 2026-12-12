@@ -81,15 +81,19 @@ def apply_claim_reviews(
     decisions: dict[str, ClaimDecision],
     activity: NodeActivity,
 ) -> None:
-    eligible = {claim.claim_id for claim in valid_claims}
-    counts = Counter(item.claim_id for item in review.reviews) if review else Counter()
-    reviews = (
-        {item.claim_id: item for item in review.reviews if counts[item.claim_id] == 1}
-        if review
-        else {}
-    )
-    if review is not None and (counts.keys() != eligible or any(n != 1 for n in counts.values())):
-        activity.fail("The Judge did not return exactly one assessment per eligible claim.")
+    reviews = {}
+    if review is not None:
+        eligible = {claim.claim_id for claim in valid_claims}
+        counts = Counter(item.claim_id for item in review.reviews)
+        reviews = {item.claim_id: item for item in review.reviews if counts[item.claim_id] == 1}
+        if counts.keys() != eligible or any(n != 1 for n in counts.values()):
+            activity.fail("The Judge did not return exactly one assessment per eligible claim.")
+        for index, follow_up in enumerate(review.follow_ups):
+            if not eligible.issuperset(follow_up.affected_claim_ids):
+                activity.fail(
+                    f"follow_ups[{index}].affected_claim_ids contains a claim ID "
+                    "not supplied to the Judge in this round."
+                )
     for claim in valid_claims:
         decisions[claim.claim_id] = decide(claim, reviews.get(claim.claim_id))
 
@@ -98,13 +102,11 @@ def add_follow_up_questions(
     review: JudgeReview,
     gaps: list[EvidenceGap],
     retrieval: list[RetrievalTrace],
-    all_claims: list[CandidateClaim],
     capacity: int,
     activity: NodeActivity,
 ) -> None:
     seen = {query_key(trace.query) for trace in retrieval}
     gap_questions = {query_key(gap.question) for gap in gaps}
-    known_claim_ids = {claim.claim_id for claim in all_claims}
     for item in review.follow_ups:
         question = query_key(item.question)
         if question in gap_questions:
@@ -124,8 +126,7 @@ def add_follow_up_questions(
             seen.add(query)
             capacity -= 1
         gap = EvidenceGap(
-            **item.model_dump(exclude={"affected_claim_ids"}),
-            affected_claim_ids=[key for key in item.affected_claim_ids if key in known_claim_ids],
+            **item.model_dump(),
             gap_id=f"gap-{len(gaps) + 1}",
             status=status,
             note=note,
@@ -280,8 +281,8 @@ def build_investment_graph(
     def judge(state: InvestmentState) -> InvestmentUpdates:
         if state.get("errors"):
             return {}
-        activity = NodeActivity(state["run_id"], "judge")
         round_number = state["research_rounds"]
+        activity = NodeActivity(state["run_id"], "judge", research_round=round_number)
         sources = {excerpt.source_id: excerpt for excerpt in state["evidence"]}
         activity.emit("agent_started", f"Reviewing claims for research round {round_number}.")
         new_ids = {
@@ -348,9 +349,7 @@ def build_investment_graph(
                 else gap
                 for gap in gaps
             ]
-            add_follow_up_questions(
-                review, gaps, state["retrieval"], all_claims, capacity, activity
-            )
+            add_follow_up_questions(review, gaps, state["retrieval"], capacity, activity)
             activity.emit("agent_completed", f"Assessed {len(claims)} claims.")
         return {"decisions": decisions, "gaps": gaps, **activity.updates()}
 

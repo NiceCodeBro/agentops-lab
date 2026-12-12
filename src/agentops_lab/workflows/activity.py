@@ -6,8 +6,9 @@ from time import perf_counter
 
 from langchain_core.messages import BaseMessage
 from langgraph.config import get_stream_writer
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
+from agentops_lab.bedrock import describe_validation_issues
 from agentops_lab.models.workflow import (
     Agent,
     EventType,
@@ -25,6 +26,7 @@ class NodeActivity:
 
     run_id: str
     agent: Agent
+    research_round: int | None = None
     events: list[ExecutionEvent] = field(default_factory=list)
     model_calls: list[ModelCall] = field(default_factory=list)
     errors: list[WorkflowIssue] = field(default_factory=list)
@@ -42,6 +44,8 @@ class NodeActivity:
         get_stream_writer()(event.model_dump(mode="json"))
 
     def fail(self, message: str) -> None:
+        if self.research_round is not None:
+            message = f"Failure in research round {self.research_round}. {message}"
         self.errors.append(WorkflowIssue(agent=self.agent, message=message))
         self.emit("agent_failed", message)
 
@@ -51,17 +55,21 @@ class NodeActivity:
         started = perf_counter()
         reply = None
         output = None
+        issues = ()
         try:
             reply = reasoner(schema, messages)
             if reply.stop_reason == "max_tokens":
                 self.fail("The model reached the output token limit.")
             elif reply.validation_issues:
-                details = ", ".join(reply.validation_issues)
-                self.fail(f"Structured model output failed validation ({details}).")
+                issues = reply.validation_issues
             else:
                 output = schema.model_validate(reply.output)
+        except ValidationError as error:
+            issues = describe_validation_issues(schema, error)
         except Exception as error:
             self.fail(f"Model call or structured output failed ({type(error).__name__}).")
+        for issue in issues:
+            self.fail(f"Structured model output failed validation ({issue}).")
         self.model_calls.append(
             ModelCall(
                 agent=self.agent,
