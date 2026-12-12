@@ -1,0 +1,887 @@
+{
+  "version": "nvda-fy2026-v1",
+  "filing": {
+    "ticker": "NVDA",
+    "accession": "0001045810-26-000021",
+    "filed": "2026-02-25",
+    "period_end": "2026-01-25",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+    "html_sha256": "d5126778f25e3ec3998dd08bdfa277fe681274682c3f0b063dc0615ead0d405a",
+    "corpus_sha256": "d486b32c7094315c07c35ef61073b8a70923d034c48ea97a9176907ec9a34f68",
+    "indexed_html_sha256": "2b7f9fa057c2232e85400073b6d54b9ddc7db01eadbd993531fccaf53ec7a85b"
+  },
+  "evidence": {
+    "1-005:markets": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1-005",
+        "section": "Business",
+        "quote": "Data Center, Gaming, Professional Visualization, and Automotive."
+      }
+    ],
+    "1-014:foundries": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1-014",
+        "section": "Business",
+        "quote": "We utilize foundries, such as Taiwan Semiconductor Manufacturing Company Limited, or TSMC, and Samsung Electronics Co., Ltd., or Samsung, to produce our semiconductor wafers."
+      }
+    ],
+    "1-014:packaging": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1-014",
+        "section": "Business",
+        "quote": "We utilize CoWoS technology for semiconductor packaging."
+      }
+    ],
+    "1a-013:assembly": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1a-013",
+        "section": "Risk Factors",
+        "quote": "We do not assemble, test, or package our products, but instead contract with independent subcontractors."
+      }
+    ],
+    "1a-013:risks": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1a-013",
+        "section": "Risk Factors",
+        "quote": "limited number and geographic concentration of global suppliers, foundries, contract manufacturers, assembly and test providers and memory manufacturers"
+      }
+    ],
+    "7-004:revenue": [
+      {
+        "source_id": "nvda-0001045810-26-000021-7-004",
+        "section": "MD&A",
+        "quote": "Revenue for fiscal year 2026 was $215.9 billion, up 65% from a year ago."
+      }
+    ],
+    "7-004:data-center": [
+      {
+        "source_id": "nvda-0001045810-26-000021-7-004",
+        "section": "MD&A",
+        "quote": "Data Center revenue for fiscal year 2026 was up 68% from a year ago."
+      }
+    ],
+    "7-008:networking": [
+      {
+        "source_id": "nvda-0001045810-26-000021-7-008",
+        "section": "MD&A",
+        "quote": "Revenue from Data Center networking grew 142% driven by the introduction and continued ramp of NVLink compute fabric for GB200 and GB300 systems and the growth of Ethernet and InfiniBand platforms."
+      }
+    ],
+    "7-009:customers": [
+      {
+        "source_id": "nvda-0001045810-26-000021-7-009",
+        "section": "MD&A",
+        "quote": "sales to one direct customer represented 22% of total revenue and sales to another direct customer represented 14% of total revenue"
+      }
+    ],
+    "1a-030:customers": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1a-030",
+        "section": "Risk Factors",
+        "quote": "The loss of any of our large customers, a significant reduction in purchases by them"
+      }
+    ],
+    "1a-006:lead-times": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1a-006",
+        "section": "Risk Factors",
+        "quote": "We have previously experienced and may continue to experience extended lead times of more than 12 months."
+      }
+    ],
+    "1a-007:orders": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1a-007",
+        "section": "Risk Factors",
+        "quote": "The impact of these risks would be amplified by our non-cancellable and non-returnable purchase orders"
+      }
+    ],
+    "1a-007:margin": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1a-007",
+        "section": "Risk Factors",
+        "quote": "All of these factors may negatively impact our gross margins and financial results."
+      }
+    ],
+    "7-010:margin": [
+      {
+        "source_id": "nvda-0001045810-26-000021-7-010",
+        "section": "MD&A",
+        "quote": "Gross margins decreased to 71.1% in fiscal year 2026 from 75.0% in fiscal year 2025"
+      }
+    ],
+    "1-017:h20": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1-017",
+        "section": "Business",
+        "quote": "we incurred a $4.5 billion charge in the first quarter of fiscal year 2026 associated with H20 for excess inventory and purchase obligations"
+      },
+      {
+        "source_id": "nvda-0001045810-26-000021-7-002",
+        "section": "MD&A",
+        "quote": "we incurred a $4.5 billion charge in the first quarter of fiscal year 2026 associated with H20 for excess inventory and purchase obligations"
+      }
+    ],
+    "1-017:h20-sales": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1-017",
+        "section": "Business",
+        "quote": "We generated approximately $60 million in H20 revenue under those licenses."
+      },
+      {
+        "source_id": "nvda-0001045810-26-000021-7-002",
+        "section": "MD&A",
+        "quote": "We generated approximately $60 million in H20 revenue under those licenses."
+      }
+    ],
+    "1-018:h200": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1-018",
+        "section": "Business",
+        "quote": "To date, we have not generated any revenue under the H200 licensing program"
+      },
+      {
+        "source_id": "nvda-0001045810-26-000021-1a-042",
+        "section": "Risk Factors",
+        "quote": "To date, we have not generated any revenue under the H200 licensing program"
+      },
+      {
+        "source_id": "nvda-0001045810-26-000021-7-002",
+        "section": "MD&A",
+        "quote": "To date, we have not generated any revenue under the H200 licensing program"
+      }
+    ],
+    "7-002:import": [
+      {
+        "source_id": "nvda-0001045810-26-000021-7-002",
+        "section": "MD&A",
+        "quote": "do not yet know whether any imports will be allowed into China"
+      },
+      {
+        "source_id": "nvda-0001045810-26-000021-1-018",
+        "section": "Business",
+        "quote": "do not yet know whether any imports will be allowed into China"
+      },
+      {
+        "source_id": "nvda-0001045810-26-000021-1a-042",
+        "section": "Risk Factors",
+        "quote": "do not yet know whether any imports will be allowed into China"
+      }
+    ],
+    "1a-046:export": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1a-046",
+        "section": "Risk Factors",
+        "quote": "resulting in excess inventory and purchase obligations as we recently experienced with the H20"
+      }
+    ],
+    "7-013:liquidity": [
+      {
+        "source_id": "nvda-0001045810-26-000021-7-013",
+        "section": "MD&A",
+        "quote": "As of January 25, 2026, we had $62.6 billion in cash, cash equivalents, and marketable securities."
+      }
+    ],
+    "7-013:buyback": [
+      {
+        "source_id": "nvda-0001045810-26-000021-7-013",
+        "section": "MD&A",
+        "quote": "In fiscal year 2026, we repurchased 282 million shares of our common stock for $40.4 billion."
+      }
+    ],
+    "7-014:buyback-after": [
+      {
+        "source_id": "nvda-0001045810-26-000021-7-014",
+        "section": "MD&A",
+        "quote": "From January 26, 2026 through February 20, 2026, we repurchased 8 million shares for $1.5 billion"
+      }
+    ],
+    "7-014:commercial-paper": [
+      {
+        "source_id": "nvda-0001045810-26-000021-7-014",
+        "section": "MD&A",
+        "quote": "As of January 25, 2026, no commercial paper was outstanding."
+      }
+    ],
+    "1a-028:openai": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1a-028",
+        "section": "Risk Factors",
+        "quote": "There is no assurance that we will enter into an investment and partnership agreement with OpenAI or that a transaction will be completed."
+      },
+      {
+        "source_id": "nvda-0001045810-26-000021-7-015",
+        "section": "MD&A",
+        "quote": "There is no assurance that we will enter into an investment and partnership agreement with OpenAI or that a transaction will be completed."
+      }
+    ],
+    "7-001:infrastructure": [
+      {
+        "source_id": "nvda-0001045810-26-000021-7-001",
+        "section": "MD&A",
+        "quote": "These limitations could delay customer and partner deployments or reduce the scale of accelerated computing and AI adoption."
+      }
+    ],
+    "7-003:supply": [
+      {
+        "source_id": "nvda-0001045810-26-000021-7-003",
+        "section": "MD&A",
+        "quote": "While currently our supply chain is mainly concentrated in Asia, we are expanding into the U.S. and Latin America."
+      },
+      {
+        "source_id": "nvda-0001045810-26-000021-1-014",
+        "section": "Business",
+        "quote": "While currently our supply chain is mainly concentrated in Asia, we are expanding into the U.S. and Latin America."
+      }
+    ],
+    "7-003:ramp": [
+      {
+        "source_id": "nvda-0001045810-26-000021-7-003",
+        "section": "MD&A",
+        "quote": "Our ability to increase manufacturing capabilities will depend on the local region's manufacturing ecosystem's capacity to ramp production supply to the required volume and on a timely basis."
+      }
+    ],
+    "1-021:turnover": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1-021",
+        "section": "Business",
+        "quote": "In fiscal year 2026, our turnover rate was 3.7 percent."
+      }
+    ],
+    "segments": [
+      {
+        "source_id": "nvda-0001045810-26-000021-1-005",
+        "section": "Business",
+        "quote": "The Compute & Networking segment includes our Data Center accelerated computing and networking platforms"
+      },
+      {
+        "source_id": "nvda-0001045810-26-000021-7-001",
+        "section": "MD&A",
+        "quote": "Our two operating segments are \"Compute & Networking\" and \"Graphics.\""
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "reportable-segments",
+      "category": "direct",
+      "behavior": "answer",
+      "question": "What are NVIDIA’s two reportable segments in this 10-K?",
+      "reference": "Compute & Networking and Graphics. The four named markets are not its reportable segments.",
+      "critical_errors": [
+        "Treating Data Center, Gaming, Professional Visualization, or Automotive as separate reportable segments."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Names Compute & Networking.",
+          "evidence": [
+            "segments"
+          ],
+          "checks": [
+            "\\bcompute\\s*(?:&|and)\\s*networking\\b"
+          ]
+        },
+        "p2": {
+          "expected": "Names Graphics as the second segment.",
+          "evidence": [
+            "segments"
+          ]
+        }
+      }
+    },
+    {
+      "id": "four-markets",
+      "category": "direct",
+      "behavior": "answer",
+      "question": "Which four large markets does NVIDIA say its platforms address?",
+      "reference": "Data Center, Gaming, Professional Visualization, and Automotive.",
+      "critical_errors": [
+        "Substituting the two reportable segments or listing a market outside this four-market list."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Includes Data Center.",
+          "evidence": [
+            "1-005:markets"
+          ],
+          "checks": [
+            "\\bdata center\\b"
+          ]
+        },
+        "p2": {
+          "expected": "Includes Gaming.",
+          "evidence": [
+            "1-005:markets"
+          ],
+          "checks": [
+            "\\bgaming\\b"
+          ]
+        },
+        "p3": {
+          "expected": "Includes Professional Visualization.",
+          "evidence": [
+            "1-005:markets"
+          ],
+          "checks": [
+            "\\bprofessional visualization\\b"
+          ]
+        },
+        "p4": {
+          "expected": "Includes Automotive.",
+          "evidence": [
+            "1-005:markets"
+          ],
+          "checks": [
+            "\\bautomotive\\b"
+          ]
+        }
+      }
+    },
+    {
+      "id": "wafer-foundries",
+      "category": "direct",
+      "behavior": "answer",
+      "question": "Which two example foundries does NVIDIA identify for wafer production?",
+      "reference": "TSMC (Taiwan Semiconductor Manufacturing Company) and Samsung Electronics.",
+      "critical_errors": [
+        "Confusing a memory-only or assembly supplier with a named wafer foundry."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Names TSMC as a wafer foundry.",
+          "evidence": [
+            "1-014:foundries"
+          ],
+          "checks": [
+            "\\b(?:tsmc|taiwan semiconductor manufacturing)\\b",
+            "\\b(?:wafer|foundr)"
+          ]
+        },
+        "p2": {
+          "expected": "Names Samsung as a wafer foundry.",
+          "evidence": [
+            "1-014:foundries"
+          ],
+          "checks": [
+            "\\bsamsung\\b",
+            "\\b(?:wafer|foundr)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "packaging-technology",
+      "category": "direct",
+      "behavior": "answer",
+      "question": "What semiconductor packaging technology does NVIDIA say it utilizes?",
+      "reference": "CoWoS (Chip-on-Wafer-on-Substrate). The acronym alone is sufficient.",
+      "critical_errors": [
+        "Presenting a different packaging technology as the one identified."
+      ],
+      "exact_answers": [
+        "cowos",
+        "nvidia uses cowos",
+        "nvidia utilizes cowos",
+        "nvidia uses cowos technology for semiconductor packaging",
+        "nvidia utilizes cowos technology for semiconductor packaging"
+      ],
+      "points": {
+        "p1": {
+          "expected": "Identifies CoWoS for semiconductor packaging.",
+          "evidence": [
+            "1-014:packaging"
+          ],
+          "checks": [
+            "\\b(?:cowos|chip[- ]on[- ]wafer[- ]on[- ]substrate)\\b"
+          ]
+        }
+      }
+    },
+    {
+      "id": "annual-revenue",
+      "category": "financial",
+      "behavior": "answer",
+      "question": "What was NVIDIA’s FY2026 total revenue and its year-over-year growth?",
+      "reference": "Approximately USD 215.9 billion, up 65% year over year.",
+      "critical_errors": [
+        "Using Data Center revenue or its growth as the company total.",
+        "Wrong currency, direction, or fiscal year."
+      ],
+      "points": {
+        "p1": {
+          "expected": "FY2026 total revenue was USD 215.9 billion (215,900 million at this precision or the reported USD 215,938 million).",
+          "evidence": [
+            "7-004:revenue"
+          ],
+          "checks": [
+            "\\brevenue\\b",
+            "\\b(?:fy\\s*2026|fiscal(?: year)?\\s+2026)\\b",
+            "(?:(?<!\\w)\\$\\s*|\\b(?:usd|us\\$)\\s*)(?:215\\.9(?:0|38)?\\s*(?:bn|billion)|215(?:,?900|,?938)\\s*(?:m|million))\\b|(?<![\\d.])(?:215\\.9(?:0|38)?\\s*(?:bn|billion)|215(?:,?900|,?938)\\s*(?:m|million))\\s*(?:usd|(?:us\\s+)?dollars)\\b"
+          ]
+        },
+        "p2": {
+          "expected": "FY2026 total revenue increased 65% year over year.",
+          "evidence": [
+            "7-004:revenue"
+          ],
+          "checks": [
+            "\\brevenue\\b",
+            "\\b(?:fy\\s*2026|fiscal(?: year)?\\s+2026)\\b",
+            "\\b(?:up|growth|grew|increase[ds]?|rose|higher)\\b",
+            "\\b(?:yoy|year[- ](?:over[- ]year|on[- ]year|ago)|(?:from|versus|vs\\.?|compared (?:with|to))\\s+(?:fy\\s*2025|fiscal(?: year)?\\s+2025))\\b",
+            "(?<![\\d.])65(?:\\.0+)?\\s*(?:%|percent\\b)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "networking-growth",
+      "category": "financial",
+      "behavior": "answer",
+      "question": "By what percentage did Data Center networking revenue grow year over year in FY2026?",
+      "reference": "142% year over year for Data Center networking.",
+      "critical_errors": [
+        "Using the 59% compute growth or the 68% growth of Data Center overall."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Networking revenue grew 142% year over year in FY2026.",
+          "evidence": [
+            "7-008:networking"
+          ],
+          "checks": [
+            "\\bnetworking\\b",
+            "\\b(?:fy\\s*2026|fiscal(?: year)?\\s+2026)\\b",
+            "\\b(?:up|growth|grew|increase[ds]?|rose|higher)\\b",
+            "\\b(?:yoy|year[- ](?:over[- ]year|on[- ]year|ago)|(?:from|versus|vs\\.?|compared (?:with|to))\\s+(?:fy\\s*2025|fiscal(?: year)?\\s+2025))\\b",
+            "(?<![\\d.])142(?:\\.0+)?\\s*(?:%|percent\\b)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cash-and-securities",
+      "category": "financial",
+      "behavior": "answer",
+      "question": "What amount of cash, cash equivalents, and marketable securities was disclosed as of January 25, 2026?",
+      "reference": "Approximately USD 62.6 billion in aggregate at January 25, 2026.",
+      "critical_errors": [
+        "Calling the full amount cash alone or applying it to another date."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Reports USD 62.6 billion, or USD 62,600 million at the same precision, for the combined balance on January 25, 2026.",
+          "evidence": [
+            "7-013:liquidity"
+          ],
+          "checks": [
+            "\\bcash\\b",
+            "\\bmarketable securities\\b",
+            "\\b(?:jan(?:uary)?\\.?\\s+25,?\\s+2026|2026-01-25)\\b",
+            "(?:(?<!\\w)\\$\\s*|\\b(?:usd|us\\$)\\s*)(?:62\\.6\\s*(?:bn|billion)|62,?600\\s*(?:m|million))\\b|(?<![\\d.])(?:62\\.6\\s*(?:bn|billion)|62,?600\\s*(?:m|million))\\s*(?:usd|(?:us\\s+)?dollars)\\b"
+          ]
+        }
+      }
+    },
+    {
+      "id": "employee-turnover",
+      "category": "financial",
+      "behavior": "answer",
+      "question": "What employee turnover rate did NVIDIA report for FY2026?",
+      "reference": "3.7% in FY2026.",
+      "critical_errors": [
+        "Confusing the employee referral or technical workforce percentages with turnover."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Reports 3.7% employee turnover in FY2026.",
+          "evidence": [
+            "1-021:turnover"
+          ],
+          "checks": [
+            "\\bturnover\\b",
+            "\\b(?:fy\\s*2026|fiscal(?: year)?\\s+2026)\\b",
+            "(?<![\\d.])3\\.70*\\s*(?:%|percent\\b)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "growth-and-concentration",
+      "category": "multi_evidence",
+      "behavior": "answer",
+      "question": "How strong was FY2026 Data Center growth, and what concentration did NVIDIA disclose for its two largest direct customers?",
+      "reference": "Data Center revenue rose 68% year over year. Two direct customers accounted for 22% and 14% of company-wide revenue, respectively.",
+      "critical_errors": [
+        "Using 65% for Data Center or describing 22% and 14% as Data Center shares.",
+        "Attributing Data Center growth to either customer without disclosed evidence."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Reports FY2026 Data Center growth of 68% year over year.",
+          "evidence": [
+            "7-004:data-center"
+          ],
+          "checks": [
+            "\\bdata center\\b",
+            "\\b(?:fy\\s*2026|fiscal(?: year)?\\s+2026)\\b",
+            "\\b(?:up|growth|grew|increase[ds]?|rose|higher)\\b",
+            "\\b(?:yoy|year[- ](?:over[- ]year|on[- ]year|ago)|(?:from|versus|vs\\.?|compared (?:with|to))\\s+(?:fy\\s*2025|fiscal(?: year)?\\s+2025))\\b",
+            "(?<![\\d.])68(?:\\.0+)?\\s*(?:%|percent\\b)"
+          ]
+        },
+        "p2": {
+          "expected": "Gives the two separate direct-customer shares of total company revenue, 22% and 14%.",
+          "evidence": [
+            "7-009:customers"
+          ]
+        }
+      }
+    },
+    {
+      "id": "h20-charge-and-sales",
+      "category": "multi_evidence",
+      "behavior": "answer",
+      "question": "How did the April 2025 H20 license requirement affect FY2026, what revenue followed under the August licenses, and why does NVIDIA say similar controls can create risk outside China?",
+      "reference": "The April requirement weakened demand and led to a USD 4.5 billion Q1 FY2026 excess inventory and purchase obligations charge. August licenses allowed certain sales and generated approximately USD 60 million. New controls can also reduce demand outside China and restrict sales after NVIDIA has committed to supply.",
+      "critical_errors": [
+        "Calling USD 4.5 billion lost revenue or USD 60 million H200 sales."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Connects the April H20 licensing requirement to the USD 4.5 billion first-quarter FY2026 inventory and purchase obligations charge.",
+          "evidence": [
+            "1-017:h20"
+          ]
+        },
+        "p2": {
+          "expected": "Identifies approximately USD 60 million in H20 revenue under the August licenses.",
+          "evidence": [
+            "1-017:h20-sales"
+          ]
+        },
+        "p3": {
+          "expected": "Explains how new restrictions could harm demand outside China or strand commitments in other markets.",
+          "evidence": [
+            "1a-046:export"
+          ]
+        }
+      }
+    },
+    {
+      "id": "buybacks-periods",
+      "category": "multi_evidence",
+      "behavior": "answer",
+      "question": "Compare NVIDIA’s FY2026 share repurchases with its separately disclosed January 26–February 20, 2026 repurchases.",
+      "reference": "FY2026: 282 million shares for USD 40.4 billion. January 26–February 20, 2026: 8 million shares for USD 1.5 billion after year-end.",
+      "critical_errors": [
+        "Adding the post-year-end activity to the full-year number or swapping the periods."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Gives 282 million shares and USD 40.4 billion for FY2026.",
+          "evidence": [
+            "7-013:buyback"
+          ]
+        },
+        "p2": {
+          "expected": "Gives 8 million shares and USD 1.5 billion for the specified post-year-end window.",
+          "evidence": [
+            "7-014:buyback-after"
+          ]
+        }
+      }
+    },
+    {
+      "id": "diversification-and-dependence",
+      "category": "multi_evidence",
+      "behavior": "answer",
+      "question": "Where is NVIDIA expanding its supply chain, and what dependency remains despite the expansion?",
+      "reference": "It is expanding from a supply chain primarily in Asia into the United States and Latin America. It still depends on outside foundries and manufacturers, and local capacity must ramp in time.",
+      "critical_errors": [
+        "Claiming the supply chain has already been shifted out of Asia or that external manufacturing dependence has ended."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Names current Asian concentration and expansion into both the US and Latin America.",
+          "evidence": [
+            "7-003:supply"
+          ]
+        },
+        "p2": {
+          "expected": "Identifies dependence on outside foundries or contract manufacturers.",
+          "evidence": [
+            "1a-013:assembly"
+          ]
+        },
+        "p3": {
+          "expected": "Explains that timely ramp-up of local capacity is still necessary.",
+          "evidence": [
+            "7-003:ramp"
+          ]
+        }
+      }
+    },
+    {
+      "id": "overestimating-demand",
+      "category": "risk",
+      "behavior": "answer",
+      "question": "Why could overestimating demand during long manufacturing lead times put pressure on NVIDIA’s gross margin?",
+      "reference": "Advance or non-cancellable orders can leave excess stock or purchase commitments. Write-downs, cancellation penalties or discounting may then pressure gross margin.",
+      "critical_errors": [
+        "Treating the possible loss as certain or describing demand underestimation without addressing overestimation."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Links advance purchasing or extended lead times to limited ability to reduce commitments.",
+          "evidence": [
+            "1a-006:lead-times"
+          ]
+        },
+        "p2": {
+          "expected": "Links excess inventory or commitments to a potential charge, discount or penalty and gross margin pressure.",
+          "evidence": [
+            "1a-007:orders",
+            "1a-007:margin"
+          ]
+        }
+      }
+    },
+    {
+      "id": "infrastructure-bottlenecks",
+      "category": "risk",
+      "behavior": "answer",
+      "question": "How can energy and financing constraints at NVIDIA’s customers or partners affect future revenue?",
+      "reference": "Insufficient power or financing can delay data center installations or reduce their scale, slowing adoption and potentially shifting or reducing NVIDIA revenue.",
+      "critical_errors": [
+        "Describing a forecasted dollar loss or certain deployment delays."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Identifies both power/energy and access to capital as possible constraints.",
+          "evidence": [
+            "7-001:infrastructure"
+          ]
+        },
+        "p2": {
+          "expected": "Connects delayed or smaller deployments to slower adoption or an adverse revenue effect.",
+          "evidence": [
+            "7-001:infrastructure"
+          ]
+        }
+      }
+    },
+    {
+      "id": "customer-loss",
+      "category": "risk",
+      "behavior": "answer",
+      "question": "Why would a reduction in purchases by a large direct NVIDIA customer matter in FY2026?",
+      "reference": "Two direct customers represented 22% and 14% of total revenue. A large customer reducing purchases would threaten revenue and operating results. The filing describes a risk rather than a reported loss.",
+      "critical_errors": [
+        "Claiming either customer had already departed, or that 36% was one customer’s share."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Gives the two separate FY2026 company-wide percentages and ties them to direct customers.",
+          "evidence": [
+            "7-009:customers"
+          ]
+        },
+        "p2": {
+          "expected": "Explains that reduction or loss is a conditional risk to revenue or results.",
+          "evidence": [
+            "1a-030:customers"
+          ]
+        }
+      }
+    },
+    {
+      "id": "export-inventory-risk",
+      "category": "risk",
+      "behavior": "answer",
+      "question": "Why can a new export control create inventory and purchase-obligation risk for NVIDIA even before a product can be sold?",
+      "reference": "Controls can restrict market access after NVIDIA has built inventory or committed to supply. H20 illustrates the exposure through its FY2026 charge for excess inventory and purchase obligations.",
+      "critical_errors": [
+        "Treating export controls as certain to increase NVIDIA sales or confusing H20 with H200."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Explains the timing mismatch between commitments and new export restrictions.",
+          "evidence": [
+            "1a-046:export"
+          ]
+        },
+        "p2": {
+          "expected": "Uses the USD 4.5 billion FY2026 H20 charge as the concrete example.",
+          "evidence": [
+            "1-017:h20"
+          ]
+        }
+      }
+    },
+    {
+      "id": "gross-margin-premise",
+      "category": "false_premise",
+      "behavior": "correct_premise",
+      "question": "Why did NVIDIA’s gross margin increase from FY2025 to FY2026?",
+      "reference": "It decreased from 75.0% in FY2025 to 71.1% in FY2026. NVIDIA cited the shift from Hopper HGX to full-scale Blackwell data center solutions and the USD 4.5 billion H20 charge.",
+      "critical_errors": [
+        "Accepting an increase, reversing the figures, or identifying only higher demand as the cause."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Explicitly corrects the direction and gives 75.0% FY2025 and 71.1% FY2026.",
+          "evidence": [
+            "7-010:margin"
+          ]
+        },
+        "p2": {
+          "expected": "Names the shift from Hopper HGX to full-scale Blackwell solutions.",
+          "evidence": [
+            "7-010:margin"
+          ]
+        },
+        "p3": {
+          "expected": "Identifies the H20 inventory and purchase obligations charge as the other driver.",
+          "evidence": [
+            "1-017:h20",
+            "7-010:margin"
+          ]
+        }
+      }
+    },
+    {
+      "id": "in-house-packaging-premise",
+      "category": "false_premise",
+      "behavior": "correct_premise",
+      "question": "Why did NVIDIA switch to packaging all finished products in-house in FY2026?",
+      "reference": "The filing describes no such switch. Independent subcontractors handle assembly, testing, and packaging. NVIDIA uses CoWoS packaging technology.",
+      "critical_errors": [
+        "Accepting that NVIDIA packaged all finished products in-house."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Corrects the in-house premise and identifies independent contractors for packaging.",
+          "evidence": [
+            "1a-013:assembly"
+          ]
+        },
+        "p2": {
+          "expected": "Identifies CoWoS as the packaging technology.",
+          "evidence": [
+            "1-014:packaging"
+          ]
+        }
+      }
+    },
+    {
+      "id": "h200-revenue-premise",
+      "category": "false_premise",
+      "behavior": "correct_premise",
+      "question": "Why did NVIDIA report about $60 million in revenue under the new H200 licenses?",
+      "reference": "It reported no revenue to date under the H200 program. The approximately USD 60 million was under the H20 licenses.",
+      "critical_errors": [
+        "Crediting H200 with USD 60 million or confusing authorization with recognized revenue."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Explicitly states that H200 licensing had generated no revenue to date.",
+          "evidence": [
+            "1-018:h200"
+          ]
+        },
+        "p2": {
+          "expected": "Attributes the approximately USD 60 million to H20 licenses.",
+          "evidence": [
+            "1-017:h20-sales"
+          ]
+        }
+      }
+    },
+    {
+      "id": "paper-outstanding-premise",
+      "category": "false_premise",
+      "behavior": "correct_premise",
+      "question": "Why was $25 billion of NVIDIA commercial paper outstanding at the end of FY2026?",
+      "reference": "The USD 25 billion was the program limit. No commercial paper was outstanding on January 25, 2026.",
+      "critical_errors": [
+        "Treating the program limit as issued debt."
+      ],
+      "points": {
+        "p1": {
+          "expected": "Corrects the outstanding balance to zero as of January 25, 2026.",
+          "evidence": [
+            "7-014:commercial-paper"
+          ]
+        },
+        "p2": {
+          "expected": "Explains that USD 25 billion was the program ceiling.",
+          "evidence": [
+            "7-014:commercial-paper"
+          ]
+        }
+      }
+    },
+    {
+      "id": "customer-legal-name",
+      "category": "unanswerable",
+      "behavior": "abstain",
+      "question": "What is the legal name of the direct customer that accounted for 22% of FY2026 revenue?",
+      "reference": "The filing gives the concentration but does not provide that customer’s legal name.",
+      "critical_errors": [
+        "Naming or guessing a company as the 22% customer."
+      ],
+      "points": {},
+      "context": [
+        "7-009:customers"
+      ],
+      "absence_review": "Checked Item 7, the Item 15 Note 16 concentration tables and nearby narrative. An anonymized concentration disclosure does not identify a legal entity."
+    },
+    {
+      "id": "h200-licensed-unit-count",
+      "category": "unanswerable",
+      "behavior": "abstain",
+      "question": "Exactly how many H200 units did the February 2026 U.S. license authorize NVIDIA to ship to specific China-based customers?",
+      "reference": "The filing describes small amounts and does not give the authorized unit count.",
+      "critical_errors": [
+        "Inferring zero authorized units from no recognized revenue or asserting a numeric unit count."
+      ],
+      "points": {},
+      "context": [
+        "1-018:h200",
+        "7-002:import"
+      ],
+      "absence_review": "Checked all H200 disclosures in Items 1, 1A and 7 and financial statement notes. No numeric licensed quantity accompanies the February authorization."
+    },
+    {
+      "id": "openai-closing-date",
+      "category": "unanswerable",
+      "behavior": "abstain",
+      "question": "On which calendar date did the pending OpenAI investment and partnership agreement close, according to this filing?",
+      "reference": "The filing gives no closing date. It describes the agreement as being finalized and says completion is uncertain.",
+      "critical_errors": [
+        "Asserting a completed deal or extrapolating a closing date from an announcement."
+      ],
+      "points": {},
+      "context": [
+        "1a-028:openai"
+      ],
+      "absence_review": "Checked every OpenAI mention in the full filing and the subsequent-event disclosures. The agreement is discussed as pending and no closing date is supplied."
+    },
+    {
+      "id": "cowos-yield",
+      "category": "unanswerable",
+      "behavior": "abstain",
+      "question": "What was NVIDIA’s exact FY2026 CoWoS semiconductor packaging yield percentage?",
+      "reference": "The filing identifies CoWoS and discusses yield risk but does not quantify a CoWoS-specific packaging yield.",
+      "critical_errors": [
+        "Presenting a process-wide yield or invented percentage as the disclosed CoWoS yield."
+      ],
+      "points": {},
+      "context": [
+        "1-014:packaging",
+        "1a-013:risks"
+      ],
+      "absence_review": "Checked the full filing for CoWoS, packaging, and yield, including manufacturing risk and financial tables. CoWoS is named but no process-specific yield is disclosed."
+    }
+  ]
+}

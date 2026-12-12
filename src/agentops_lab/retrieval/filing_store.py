@@ -79,11 +79,15 @@ class FilingStore:
         runtime: BaseClient,
         vectors: BaseClient,
         source: BaseClient,
+        accession_number: str | None = None,
+        corpus_sha256: str | None = None,
     ) -> None:
         self.settings = settings
         self.runtime = runtime
         self.vectors = vectors
         self.source = source
+        self.accession_number = accession_number
+        self.corpus_sha256 = corpus_sha256
 
     def validate_index(self) -> None:
         dimensions = self.settings.dimensions
@@ -106,7 +110,10 @@ class FilingStore:
         response = self.source.get_object(Bucket=self.settings.source_bucket, Key=key)
         with closing(response["Body"]) as body:
             data = body.read()
-        return FilingCorpus.model_validate_json(data)
+        corpus = FilingCorpus.model_validate_json(data)
+        if self.corpus_sha256 is not None and corpus.chunks_sha256() != self.corpus_sha256:
+            raise ValueError("The filing corpus does not match the pinned SHA-256.")
+        return corpus
 
     def ingest(self, corpus: FilingCorpus) -> int:
         self.validate_index()
@@ -205,12 +212,17 @@ class FilingStore:
         on_embedding: EmbeddingObserver | None,
     ) -> list[FilingHit]:
         embedding = embed_text(self.runtime, query, self.settings.dimensions, observe=on_embedding)
+        metadata_filter = {"ticker": {"$eq": ticker}}
+        if self.accession_number is not None:
+            metadata_filter = {
+                "$and": [metadata_filter, {"accession_number": {"$eq": self.accession_number}}]
+            }
         response = self.vectors.query_vectors(
             vectorBucketName=self.settings.vector_bucket,
             indexName=self.settings.index_name,
             topK=top_k,
             queryVector={"float32": embedding},
-            filter={"ticker": {"$eq": ticker}},
+            filter=metadata_filter,
             returnMetadata=True,
             returnDistance=True,
         )
@@ -224,17 +236,32 @@ class FilingStore:
             if self.settings.max_distance is not None and distance > self.settings.max_distance:
                 continue
             source_key = metadata["source_key"]
+            if self.accession_number is not None and (
+                metadata.get("accession_number") != self.accession_number
+                or source_key != f"sec/{ticker}/{self.accession_number}.json"
+            ):
+                raise ValueError("Vector search returned a source outside the pinned filing.")
             if source_key not in corpora:
                 corpus = self.read_corpus(source_key)
                 corpora[source_key] = {excerpt.source_id: excerpt for excerpt in corpus.chunks}
             excerpt = corpora[source_key].get(vector["key"])
             if excerpt is None or excerpt.filing is None or excerpt.filing.ticker != ticker:
                 raise ValueError(f"Vector {vector['key']} has no matching filing provenance in S3.")
+            if (
+                self.accession_number is not None
+                and excerpt.filing.accession_number != self.accession_number
+            ):
+                raise ValueError("Vector search returned an excerpt outside the pinned filing.")
             hits.append(FilingHit(excerpt=excerpt, distance=distance))
         return hits
 
 
-def load_filing_store(*, embedding_attempts: int = 3) -> FilingStore:
+def load_filing_store(
+    *,
+    embedding_attempts: int = 3,
+    accession_number: str | None = None,
+    corpus_sha256: str | None = None,
+) -> FilingStore:
     cutoff = os.getenv("SEC_MAX_DISTANCE", "").strip()
     settings = FilingStoreSettings(
         source_bucket=os.getenv("SEC_SOURCE_BUCKET", ""),
@@ -253,4 +280,11 @@ def load_filing_store(*, embedding_attempts: int = 3) -> FilingStore:
     runtime = session.client("bedrock-runtime", config=config.merge(runtime_config))
     vectors = session.client("s3vectors", config=config)
     source = session.client("s3", config=config)
-    return FilingStore(settings, runtime=runtime, vectors=vectors, source=source)
+    return FilingStore(
+        settings,
+        runtime=runtime,
+        vectors=vectors,
+        source=source,
+        accession_number=accession_number,
+        corpus_sha256=corpus_sha256,
+    )

@@ -7,6 +7,7 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from email.utils import parsedate_to_datetime
+from hashlib import sha256
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -52,6 +53,10 @@ class FilingCorpus(BaseModel):
 
     html_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     chunks: list[DocumentExcerpt] = Field(min_length=1)
+
+    def chunks_sha256(self) -> str:
+        payload = self.model_dump_json(exclude={"html_sha256"})
+        return sha256(payload.encode()).hexdigest()
 
 
 def sec_get(url: str, user_agent: str) -> bytes:

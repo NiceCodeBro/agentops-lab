@@ -226,3 +226,49 @@ def test_ingestion_reuses_the_same_object_and_vector_keys(service_stubs, filing_
     source.add_response("get_object", {"Body": BytesIO(encoded)}, OBJECT)
 
     assert store.ingest(filing_corpus) == store.ingest(filing_corpus) == 3
+
+
+def test_benchmark_search_pins_filing_filter_and_checks_content(service_stubs, filing_corpus):
+    store, titan, vectors, source = service_stubs
+    store.accession_number = PILOT_FILING.accession_number
+    body = filing_corpus.model_dump_json().encode()
+    store.corpus_sha256 = filing_corpus.chunks_sha256()
+    stub_index(vectors)
+    stub_embedding(titan, "test search")
+    excerpt = filing_corpus.chunks[0]
+    vectors.add_response(
+        "query_vectors",
+        {
+            "distanceMetric": "cosine",
+            "vectors": [
+                {
+                    "key": excerpt.source_id,
+                    "distance": 0.5,
+                    "metadata": {
+                        "ticker": "NVDA",
+                        "accession_number": store.accession_number,
+                        "source_key": OBJECT["Key"],
+                    },
+                }
+            ],
+        },
+        {
+            **INDEX,
+            "topK": 3,
+            "queryVector": {"float32": VECTOR},
+            "returnMetadata": True,
+            "returnDistance": True,
+            "filter": {
+                "$and": [
+                    {"ticker": {"$eq": "NVDA"}},
+                    {"accession_number": {"$eq": store.accession_number}},
+                ]
+            },
+        },
+    )
+    source.add_response("get_object", {"Body": BytesIO(body)}, OBJECT)
+    assert store.search_filings("test search", "NVDA", 3)[0].excerpt == excerpt
+    store.corpus_sha256 = "0" * 64
+    source.add_response("get_object", {"Body": BytesIO(body)}, OBJECT)
+    with pytest.raises(ValueError, match="pinned SHA-256"):
+        store.read_corpus(OBJECT["Key"])
